@@ -1,10 +1,12 @@
 #! /usr/local/bin/python3
 """Tests for the wizard field readers, table parsers and navigator basics.
 
-The focused tests check the single-value readers, the whole-table parsers
-and per-cell checks, and the navigator's back-at-start and diagnostics
-stream. The :class:`TableScript` bridge feeds the read helpers an invalid
-table then a valid one, so their whole-table re-ask paths run.
+The focused tests check the single-value readers, the whole-table parsers,
+the rules of the levels and status-map matrices, and the navigator's
+back-at-start and diagnostics stream. The :class:`TableScript` and
+:class:`MatrixScript` bridges feed the read helpers an invalid table or
+matrix then a valid one, so their whole-table and whole-matrix re-ask paths
+run.
 """
 
 # Copyright (c) 2026, Tom Björkholm
@@ -13,21 +15,24 @@ table then a valid one, so their whole-table re-ask paths run.
 import io
 from typing import Optional
 import pytest
-from wizard_ui_bridge import TableCell, WizardBack, WizardUiBridgeConsole
+from wizard_ui_bridge import PrefillValueType, TableCell, WizardBack, \
+    WizardUiBridgeConsole
 from backlogops import Status
 from backlogops.jira_io_config import JiraAttrPath, JiraAttrType
 from backlogops.levels import DEFAULT_LEVELS
 from backlogops.wizard_navigator import _Navigator
+from backlogops.wizard_forms import FormResult
 from backlogops.wizard_helpers import (
     _backlog_map_fields, _parse_column_renames, _parse_input_renames,
-    _parse_status_map, _read_int, _read_jira_map, _read_text, _status_target)
+    _parse_status_map, _read_int, _read_jira_map, _read_text)
 from backlogops.wizard_helpers import (
-    _RenameKind, _parse_level_int, _parse_levels, _read_levels,
+    _RenameKind, _levels_rule, _parse_level_int, _read_levels,
     _read_preset_name, _read_renames, _read_status_map, _rename_check,
-    _split_aliases, _status_check)
+    _split_aliases, _status_row_rule)
 from backlogops.wizard_helpers import (
     _issue_type_cells, _parse_issue_types, _read_issue_type_map)
-from .wizard_test_helpers import TableScript, bridge
+from .wizard_test_helpers import MatrixScript, TableScript, bridge, \
+    cell_start
 
 
 def test_read_text_default() -> None:
@@ -120,43 +125,41 @@ def test_in_rename_dup_src() -> None:
     assert _parse_input_renames(table) is None
 
 
-@pytest.mark.parametrize('text,expected', [
-    ('TODO', 'TODO'), ('todo', 'TODO'), (' In_Progress ', 'IN_PROGRESS'),
-    ('done', 'DONE'), ('bogus', None), (None, None)])
-def test_status_target(text: Optional[str], expected: Optional[str]) -> None:
-    """Test the internal status name is matched, trimmed and case-folded."""
-    assert _status_target(text) == expected
+def _status_rows(pairs: list[tuple[Optional[str], Optional[str]]]
+                 ) -> list[FormResult]:
+    """Return status-map matrix rows of file status names and statuses."""
+    return [FormResult({'name': name, 'status': status})
+            for name, status in pairs]
 
 
 def test_parse_status_ok() -> None:
-    """Test a status table maps names to Status, accepting any case."""
-    table: list[list[Optional[str]]] = [['Testing', 'IN_PROGRESS'],
-                                        ['Spike', 'todo']]
-    assert _parse_status_map(table) == {'Testing': Status.IN_PROGRESS,
-                                        'Spike': Status.TODO}
+    """Test status-map rows map file status names to Status."""
+    rows = _status_rows([('Testing', 'IN_PROGRESS'), ('Spike', 'TODO')])
+    assert _parse_status_map(rows) == {'Testing': Status.IN_PROGRESS,
+                                       'Spike': Status.TODO}
 
 
 def test_parse_status_blank() -> None:
     """Test a row with a blank file status name is ignored."""
-    table: list[list[Optional[str]]] = [[None, 'TODO'], ['Testing', 'DONE']]
-    assert _parse_status_map(table) == {'Testing': Status.DONE}
+    rows = _status_rows([(None, 'TODO'), (None, None), ('Testing', 'DONE')])
+    assert _parse_status_map(rows) == {'Testing': Status.DONE}
 
 
 def test_parse_status_empty() -> None:
-    """Test an empty status table yields an empty map."""
+    """Test an empty status matrix yields an empty map."""
     assert _parse_status_map([]) == {}
 
 
-def test_parse_status_bad() -> None:
-    """Test an unknown internal status rejects the whole table."""
-    assert _parse_status_map([['Testing', 'Nonsense']]) is None
-
-
-def test_parse_status_dup() -> None:
-    """Test a case-insensitive duplicate file status name is rejected."""
-    table: list[list[Optional[str]]] = [['Testing', 'DONE'],
-                                        ['TESTING', 'TODO']]
-    assert _parse_status_map(table) is None
+@pytest.mark.parametrize('name, status, ok', [
+    ('n', None, False),
+    (None, 'TODO', True),
+    ('n', 'TODO', True),
+    (None, None, True)])
+def test_status_row_rule(name: Optional[str], status: Optional[str],
+                         ok: bool) -> None:
+    """Test a status row with a file status name needs a status."""
+    row = FormResult({'name': name, 'status': status})
+    assert (_status_row_rule(row) is None) is ok
 
 
 def test_back_at_start() -> None:
@@ -205,21 +208,24 @@ def test_split_aliases(text: Optional[str], expected: list[str]) -> None:
     assert _split_aliases(text) == expected
 
 
-def test_parse_levels_bad() -> None:
-    """Test a level row with a bad number or a blank name is invalid."""
-    assert _parse_levels([['x', 'Name', '']]) is None
-    assert _parse_levels([['1', '', '']]) is None
+def _level_rows(levels: list[tuple[int, str]]) -> list[FormResult]:
+    """Return levels matrix rows of level numbers and names."""
+    return [FormResult({'level': number, 'name': name, 'aliases': None})
+            for number, name in levels]
 
 
-@pytest.mark.parametrize('table, pos, ok', [
-    ([['n', 'BAD']], (0, 1), False),
-    ([['', 'TODO']], (0, 1), False),
-    ([['n', 'TODO']], (0, 1), True),
-    ([['', '']], (0, 1), True)])
-def test_status_check(table: list[list[Optional[str]]], pos: tuple[int, int],
-                      ok: bool) -> None:
-    """Test a status row is flagged for a bad target or a missing name."""
-    assert _status_check(table, pos)[0] is ok
+@pytest.mark.parametrize('levels, problem', [
+    ([(1, 'Story'), (2, 'Epic')], None),
+    ([(1, 'Story'), (1, 'Epic')], 'more than once'),
+    ([(1, 'Story'), (2, 'story')], 'duplicates')])
+def test_levels_rule(levels: list[tuple[int, str]],
+                     problem: Optional[str]) -> None:
+    """Test the levels matrix rejects a repeated number or name."""
+    message = _levels_rule(_level_rows(levels))
+    if problem is None:
+        assert message is None
+    else:
+        assert message is not None and problem in message
 
 
 def test_read_preset_dup() -> None:
@@ -229,9 +235,22 @@ def test_read_preset_dup() -> None:
 
 
 def test_levels_reask() -> None:
-    """Test an unparseable levels table is re-asked until it is valid."""
-    scripted = TableScript([[['x', 'N', '']], [['1', 'Story', '']]])
-    assert [level.name for level in _read_levels(scripted)] == ['Story']
+    """Test a levels matrix with an empty level is asked again."""
+    scripted = MatrixScript([[[None, 'N', None]], [[1, 'Story', 'S, T']]])
+    levels = _read_levels(scripted)
+    assert [(level.name, level.aliases) for level in levels] == \
+        [('Story', ['S', 'T'])]
+    assert scripted.reasons[1] == 'Row 1, Level: Please enter a value.'
+
+
+def test_levels_default_rows() -> None:
+    """Test the levels matrix starts with a row per default level."""
+    scripted = MatrixScript([[[1, 'Story', None]]])
+    _read_levels(scripted)
+    request = scripted.requests[0]
+    assert request.dimensions.default.rows == len(DEFAULT_LEVELS) + 1
+    first = list(DEFAULT_LEVELS.values())[0].name
+    assert cell_start(request, 1, 1) == first
 
 
 def test_renames_reask() -> None:
@@ -245,19 +264,29 @@ def test_renames_reask() -> None:
     assert not _read_renames(scripted, kind)
 
 
-def test_status_reask() -> None:
-    """Test a status table missing its target is re-asked until valid."""
-    scripted = TableScript([[['Name', '']], [['Name', 'TODO']]])
+@pytest.mark.parametrize('first, reason', [
+    ([['Name', None]], 'Row 1: Choose the internal status'),
+    ([['Name', 'DONE'], ['NAME', 'TODO']], "'NAME' is used more than once")])
+def test_status_reask(first: list[list[Optional[PrefillValueType]]],
+                      reason: str) -> None:
+    """Test a status matrix with a missing status or a repeated name.
+
+    The file status names are compared ignoring case.
+    """
+    scripted = MatrixScript([list(first), [['Name', 'TODO']]])
     assert _read_status_map(scripted, 'Q?') == {'Name': Status.TODO}
+    shown = scripted.reasons[1]
+    assert shown is not None and reason in shown
 
 
 def test_status_default_cells() -> None:
     """Test a status map question starts with its default rows."""
-    scripted = TableScript([[['To Do', 'TODO']]])
+    scripted = MatrixScript([[['To Do', 'TODO']]])
     assert _read_status_map(scripted, 'Q?', {'To Do': Status.TODO}) == {
         'To Do': Status.TODO}
-    assert scripted.seen[0] == [[TableCell(value='To Do'),
-                                 TableCell(value='TODO')]]
+    request = scripted.requests[0]
+    assert cell_start(request, 1, 0) == 'To Do'
+    assert cell_start(request, 1, 1) == 'TODO'
 
 
 def test_jira_map_reask() -> None:
@@ -267,6 +296,10 @@ def test_jira_map_reask() -> None:
     result = _read_jira_map(scripted, ['key'], {})
     assert result == {
         'key': (JiraAttrPath(JiraAttrType.ATTRIBUTE, ('key',)),)}
+    kind = scripted.seen[1][0][1]
+    assert kind.value == 'ATTRIBUTE'
+    assert kind.choices is not None and 'FIELD' in kind.choices
+    assert kind.nullable
 
 
 def test_itmap_cells() -> None:

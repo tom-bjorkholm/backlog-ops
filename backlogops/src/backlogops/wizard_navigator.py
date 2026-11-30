@@ -12,7 +12,8 @@ The field-reading and parsing helpers the navigator calls live in
 :mod:`backlogops.wizard_helpers`, except the guess-by-level table readers,
 which live in :mod:`backlogops.estimate_wizard` and are handed to
 :meth:`_Navigator.ask_guess`; the one-screen form toolkit lives in
-:mod:`backlogops.wizard_forms`. The small domain helper
+:mod:`backlogops.wizard_forms`, and the list matrix toolkit in
+:mod:`backlogops.wizard_matrix`. The small domain helper
 :func:`_ask_display` is shared by the configuration and preset wizards.
 """
 
@@ -33,6 +34,7 @@ from backlogops.jira_io_config import JiraColumnMap, JiraIssueTypeMap
 from backlogops.levels import Level, LevelDisplay, Levels
 from backlogops.wizard_forms import FormField, FormResult, choice_field, \
     run_form, yes_no_field, _no_prefill, _no_rule
+from backlogops.wizard_matrix import ListMatrix, run_matrix
 from backlogops.wizard_helpers import _RenameKind, _read_int, \
     _read_issue_type_map, _read_jira_map, _read_levels, _read_preset_name, \
     _read_renames, _read_status_map, _read_tableio, _read_text
@@ -251,6 +253,16 @@ class _Navigator:
                             seed=pre)
         result = self._ask(ask, seed)
         assert isinstance(result, FormResult)
+        return result
+
+    def ask_matrix(self, matrix: ListMatrix, *,
+                   seed: Sequence[FormResult] = ()) -> list[FormResult]:
+        """Ask a list matrix on one screen, pre-filled from seed rows."""
+        def ask(sd: object, _bw: bool) -> object:
+            pre = sd if isinstance(sd, list) else []
+            return run_matrix(self._ui, matrix, pre)
+        result = self._ask(ask, list(seed))
+        assert isinstance(result, list)
         return result
 
     def ask_preset_name(self, question: str, used: set[str], *,

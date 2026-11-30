@@ -33,8 +33,11 @@ from backlogops.wizard_helpers import (
     _attr_from_cells, _jira_map_cells, _jira_map_check, _merge_status_defaults,
     _parse_jira_map)
 from backlogops.wizard_navigator import _Navigator
+from .wizard_test_helpers import COMPANY, GUI_MAPS_KEEP, LEVELS_KEEP, \
+    NO_PERSONS, POINTS_SKIP, REMAINING_OFF, STATUS_KEEP
 
-_PREFIX = [''] + [''] * 7 + ['', '0', '0', '0', '0'] + [''] * 7
+_PREFIX = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0', '0']
+           + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP)
 """Default answers for the wizard stages that precede the Jira stage.
 
 Remaining time is left off, the company work hours are kept, no persons,
@@ -99,7 +102,7 @@ def test_old_map_blank_rt() -> None:
               if name != 'remaining_time'}
     cells = _jira_map_cells(_BACKLOG_KIND.fields, stored)
     table = [[cell.value for cell in row] for row in cells]
-    assert ['remaining_time', '', ''] in table
+    assert ['remaining_time', None, ''] in table
     assert _parse_jira_map(table) == stored
 
 
@@ -472,13 +475,15 @@ def test_parse_jira_dup() -> None:
 
 
 @pytest.mark.parametrize('table, pos, ok', [
-    ([['key', 'BOGUS', 'x']], (0, 1), False),
     ([['key', 'FIELD', 'x']], (0, 1), True),
     ([['key', '', 'x']], (0, 2), False),
     ([['key', 'FIELD', 'x']], (0, 2), True)])
 def test_jira_map_check(table: list[list[Optional[str]]], pos: tuple[int, int],
                         ok: bool) -> None:
-    """Test the per-cell check flags a bad kind or a path without a kind."""
+    """Test the per-cell check flags a path without a kind.
+
+    The kind cell is a choice, so the check need not flag a bad kind.
+    """
     assert _jira_map_check(table, pos)[0] is ok
 
 

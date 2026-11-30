@@ -216,6 +216,7 @@
     * [\_build\_item](#backlogops.wizard_navigator._Navigator._build_item)
     * [ask\_choice](#backlogops.wizard_navigator._Navigator.ask_choice)
     * [ask\_form](#backlogops.wizard_navigator._Navigator.ask_form)
+    * [ask\_matrix](#backlogops.wizard_navigator._Navigator.ask_matrix)
     * [ask\_preset\_name](#backlogops.wizard_navigator._Navigator.ask_preset_name)
     * [ask\_tableio](#backlogops.wizard_navigator._Navigator.ask_tableio)
     * [ask\_levels](#backlogops.wizard_navigator._Navigator.ask_levels)
@@ -693,18 +694,18 @@
   * [schedule\_ready\_dates](#backlogops.ready_date_schedule.schedule_ready_dates)
 * [backlogops.estimate\_wizard](#backlogops.estimate_wizard)
   * [\_GuessKind](#backlogops.estimate_wizard._GuessKind)
-  * [\_guess\_check](#backlogops.estimate_wizard._guess_check)
-  * [\_guess\_cells](#backlogops.estimate_wizard._guess_cells)
-  * [\_parse\_guess](#backlogops.estimate_wizard._parse_guess)
+  * [\_guess\_from](#backlogops.estimate_wizard._guess_from)
+  * [\_guess\_rule](#backlogops.estimate_wizard._guess_rule)
   * [\_guess\_problem](#backlogops.estimate_wizard._guess_problem)
   * [\_read\_guess](#backlogops.estimate_wizard._read_guess)
-  * [\_parse\_points](#backlogops.estimate_wizard._parse_points)
   * [\_points\_rows](#backlogops.estimate_wizard._points_rows)
+  * [\_points\_value](#backlogops.estimate_wizard._points_value)
   * [\_points\_level](#backlogops.estimate_wizard._points_level)
   * [\_points\_guess](#backlogops.estimate_wizard._points_guess)
   * [\_POINTS\_KIND](#backlogops.estimate_wizard._POINTS_KIND)
   * [\_read\_def\_points](#backlogops.estimate_wizard._read_def_points)
-  * [\_parse\_time](#backlogops.estimate_wizard._parse_time)
+  * [\_is\_duration](#backlogops.estimate_wizard._is_duration)
+  * [\_time\_value](#backlogops.estimate_wizard._time_value)
   * [\_time\_rows](#backlogops.estimate_wizard._time_rows)
   * [\_time\_level](#backlogops.estimate_wizard._time_level)
   * [\_time\_guess](#backlogops.estimate_wizard._time_guess)
@@ -966,6 +967,25 @@
   * [apply\_jira\_keys](#backlogops.jira_write.apply_jira_keys)
   * [jira\_custom\_fields](#backlogops.jira_write.jira_custom_fields)
   * [jira\_editable\_fields](#backlogops.jira_write.jira_editable_fields)
+* [backlogops.wizard\_matrix](#backlogops.wizard_matrix)
+  * [\_HEADER\_ROWS](#backlogops.wizard_matrix._HEADER_ROWS)
+  * [\_CONSOLE](#backlogops.wizard_matrix._CONSOLE)
+  * [\_no\_rows\_rule](#backlogops.wizard_matrix._no_rows_rule)
+  * [ListMatrix](#backlogops.wizard_matrix.ListMatrix)
+  * [run\_matrix](#backlogops.wizard_matrix.run_matrix)
+  * [\_fits](#backlogops.wizard_matrix._fits)
+  * [\_request](#backlogops.wizard_matrix._request)
+  * [\_shape](#backlogops.wizard_matrix._shape)
+  * [\_cell\_at](#backlogops.wizard_matrix._cell_at)
+  * [\_name\_cell](#backlogops.wizard_matrix._name_cell)
+  * [\_validate](#backlogops.wizard_matrix._validate)
+  * [\_items](#backlogops.wizard_matrix._items)
+  * [\_input](#backlogops.wizard_matrix._input)
+  * [\_problem](#backlogops.wizard_matrix._problem)
+  * [\_cell\_errors](#backlogops.wizard_matrix._cell_errors)
+  * [each\_row](#backlogops.wizard_matrix.each_row)
+  * [unique\_rule](#backlogops.wizard_matrix.unique_rule)
+  * [all\_rules](#backlogops.wizard_matrix.all_rules)
 * [backlogops.jira\_update\_releases](#backlogops.jira_update_releases)
   * [UpdatedReleasesInJira](#backlogops.jira_update_releases.UpdatedReleasesInJira)
   * [\_UpdatedRel](#backlogops.jira_update_releases._UpdatedRel)
@@ -1034,6 +1054,10 @@
   * [yes\_no\_field](#backlogops.wizard_forms.yes_no_field)
   * [int\_field](#backlogops.wizard_forms.int_field)
   * [number\_field](#backlogops.wizard_forms.number_field)
+  * [\_required\_error](#backlogops.wizard_forms._required_error)
+  * [\_empty\_error](#backlogops.wizard_forms._empty_error)
+  * [checked\_text\_field](#backlogops.wizard_forms.checked_text_field)
+  * [opt\_choice\_field](#backlogops.wizard_forms.opt_choice_field)
   * [date\_field](#backlogops.wizard_forms.date_field)
   * [opt\_date\_field](#backlogops.wizard_forms.opt_date_field)
   * [\_no\_error](#backlogops.wizard_forms._no_error)
@@ -1060,40 +1084,43 @@
   * [\_build\_gui\_display](#backlogops.backlog_ops_wizard._build_gui_display)
   * [\_levels\_or\_none](#backlogops.backlog_ops_wizard._levels_or_none)
   * [\_COMPANY\_QUESTION](#backlogops.backlog_ops_wizard._COMPANY_QUESTION)
-  * [\_MAX\_EXCEPTIONS](#backlogops.backlog_ops_wizard._MAX_EXCEPTIONS)
+  * [\_PERIODS\_QUESTION](#backlogops.backlog_ops_wizard._PERIODS_QUESTION)
+  * [\_PERSONS\_QUESTION](#backlogops.backlog_ops_wizard._PERSONS_QUESTION)
+  * [\_MEMBERS\_QUESTION](#backlogops.backlog_ops_wizard._MEMBERS_QUESTION)
+  * [\_FTE\_QUESTION](#backlogops.backlog_ops_wizard._FTE_QUESTION)
+  * [\_ALIASES\_QUESTION](#backlogops.backlog_ops_wizard._ALIASES_QUESTION)
+  * [\_MAX\_PERIODS](#backlogops.backlog_ops_wizard._MAX_PERIODS)
+  * [\_MAX\_PERSONS](#backlogops.backlog_ops_wizard._MAX_PERSONS)
+  * [\_MAX\_ALIASES](#backlogops.backlog_ops_wizard._MAX_ALIASES)
   * [\_build\_company](#backlogops.backlog_ops_wizard._build_company)
   * [\_schedule\_fields](#backlogops.backlog_ops_wizard._schedule_fields)
-  * [\_company\_fields](#backlogops.backlog_ops_wizard._company_fields)
-  * [\_company\_rule](#backlogops.backlog_ops_wizard._company_rule)
   * [\_company\_seed](#backlogops.backlog_ops_wizard._company_seed)
   * [\_schedule\_from](#backlogops.backlog_ops_wizard._schedule_from)
-  * [\_build\_exceptions](#backlogops.backlog_ops_wizard._build_exceptions)
-  * [\_more\_exceptions](#backlogops.backlog_ops_wizard._more_exceptions)
-  * [\_more\_question](#backlogops.backlog_ops_wizard._more_question)
-  * [\_period\_line](#backlogops.backlog_ops_wizard._period_line)
-  * [\_period\_values](#backlogops.backlog_ops_wizard._period_values)
-  * [\_exc\_seed](#backlogops.backlog_ops_wizard._exc_seed)
-  * [\_period\_rule](#backlogops.backlog_ops_wizard._period_rule)
+  * [\_periods\_matrix](#backlogops.backlog_ops_wizard._periods_matrix)
   * [\_exception\_fields](#backlogops.backlog_ops_wizard._exception_fields)
+  * [\_period\_rows](#backlogops.backlog_ops_wizard._period_rows)
+  * [\_period\_rule](#backlogops.backlog_ops_wizard._period_rule)
   * [\_period\_from](#backlogops.backlog_ops_wizard._period_from)
-  * [\_ask\_exception](#backlogops.backlog_ops_wizard._ask_exception)
   * [\_build\_persons](#backlogops.backlog_ops_wizard._build_persons)
-  * [\_person\_fields](#backlogops.backlog_ops_wizard._person_fields)
-  * [\_person\_seed](#backlogops.backlog_ops_wizard._person_seed)
+  * [\_persons\_matrix](#backlogops.backlog_ops_wizard._persons_matrix)
+  * [\_person\_row](#backlogops.backlog_ops_wizard._person_row)
   * [\_ask\_person](#backlogops.backlog_ops_wizard._ask_person)
   * [\_build\_teams](#backlogops.backlog_ops_wizard._build_teams)
   * [\_team\_fields](#backlogops.backlog_ops_wizard._team_fields)
   * [\_team\_seed](#backlogops.backlog_ops_wizard._team_seed)
   * [\_ask\_team](#backlogops.backlog_ops_wizard._ask_team)
   * [\_ask\_sum\_fte](#backlogops.backlog_ops_wizard._ask_sum_fte)
+  * [\_sum\_fte\_rule](#backlogops.backlog_ops_wizard._sum_fte_rule)
   * [\_build\_aliases](#backlogops.backlog_ops_wizard._build_aliases)
   * [\_build\_members](#backlogops.backlog_ops_wizard._build_members)
-  * [\_membership\_fields](#backlogops.backlog_ops_wizard._membership_fields)
-  * [\_member\_seed](#backlogops.backlog_ops_wizard._member_seed)
-  * [\_ask\_membership](#backlogops.backlog_ops_wizard._ask_membership)
-  * [\_fte\_exception\_fields](#backlogops.backlog_ops_wizard._fte_exception_fields)
-  * [\_fte\_seed](#backlogops.backlog_ops_wizard._fte_seed)
-  * [\_ask\_fte\_exception](#backlogops.backlog_ops_wizard._ask_fte_exception)
+  * [\_members\_matrix](#backlogops.backlog_ops_wizard._members_matrix)
+  * [\_fte\_field](#backlogops.backlog_ops_wizard._fte_field)
+  * [\_member\_row](#backlogops.backlog_ops_wizard._member_row)
+  * [\_membership\_from](#backlogops.backlog_ops_wizard._membership_from)
+  * [\_build\_fte\_exceptions](#backlogops.backlog_ops_wizard._build_fte_exceptions)
+  * [\_fte\_matrix](#backlogops.backlog_ops_wizard._fte_matrix)
+  * [\_fte\_row](#backlogops.backlog_ops_wizard._fte_row)
+  * [\_fte\_from](#backlogops.backlog_ops_wizard._fte_from)
 * [backlogops.order\_by\_dependencies](#backlogops.order_by_dependencies)
   * [DependencyMode](#backlogops.order_by_dependencies.DependencyMode)
   * [\_normalize\_space\_around](#backlogops.order_by_dependencies._normalize_space_around)
@@ -1162,9 +1189,10 @@
   * [\_LEVELS\_INSTRUCTION](#backlogops.wizard_helpers._LEVELS_INSTRUCTION)
   * [\_parse\_level\_int](#backlogops.wizard_helpers._parse_level_int)
   * [\_split\_aliases](#backlogops.wizard_helpers._split_aliases)
-  * [\_levels\_check](#backlogops.wizard_helpers._levels_check)
-  * [\_parse\_levels](#backlogops.wizard_helpers._parse_levels)
-  * [\_level\_cells](#backlogops.wizard_helpers._level_cells)
+  * [\_level\_columns](#backlogops.wizard_helpers._level_columns)
+  * [\_level\_rows](#backlogops.wizard_helpers._level_rows)
+  * [\_level\_from](#backlogops.wizard_helpers._level_from)
+  * [\_levels\_rule](#backlogops.wizard_helpers._levels_rule)
   * [\_levels\_problem](#backlogops.wizard_helpers._levels_problem)
   * [\_cells\_from\_table](#backlogops.wizard_helpers._cells_from_table)
   * [\_read\_levels](#backlogops.wizard_helpers._read_levels)
@@ -1174,12 +1202,12 @@
   * [\_read\_issue\_type\_map](#backlogops.wizard_helpers._read_issue_type_map)
   * [\_STATUS\_NAMES](#backlogops.wizard_helpers._STATUS_NAMES)
   * [\_MAX\_STATUS\_MAP](#backlogops.wizard_helpers._MAX_STATUS_MAP)
-  * [\_STATUS\_TARGETS\_HINT](#backlogops.wizard_helpers._STATUS_TARGETS_HINT)
-  * [\_status\_target](#backlogops.wizard_helpers._status_target)
-  * [\_status\_check](#backlogops.wizard_helpers._status_check)
+  * [\_BLANK\_STATUS\_NOTE](#backlogops.wizard_helpers._BLANK_STATUS_NOTE)
+  * [\_status\_columns](#backlogops.wizard_helpers._status_columns)
+  * [\_status\_row\_rule](#backlogops.wizard_helpers._status_row_rule)
+  * [\_status\_rows](#backlogops.wizard_helpers._status_rows)
   * [\_parse\_status\_map](#backlogops.wizard_helpers._parse_status_map)
   * [\_merge\_status\_defaults](#backlogops.wizard_helpers._merge_status_defaults)
-  * [\_status\_map\_cells](#backlogops.wizard_helpers._status_map_cells)
   * [\_read\_status\_map](#backlogops.wizard_helpers._read_status_map)
   * [\_JIRA\_KINDS](#backlogops.wizard_helpers._JIRA_KINDS)
   * [\_MAX\_JIRA\_EXTRA](#backlogops.wizard_helpers._MAX_JIRA_EXTRA)
@@ -1187,6 +1215,8 @@
   * [\_JIRA\_MAP\_REASON](#backlogops.wizard_helpers._JIRA_MAP_REASON)
   * [\_path\_text](#backlogops.wizard_helpers._path_text)
   * [\_jira\_field\_rows](#backlogops.wizard_helpers._jira_field_rows)
+  * [\_kind\_cell](#backlogops.wizard_helpers._kind_cell)
+  * [\_jira\_cells\_from\_table](#backlogops.wizard_helpers._jira_cells_from_table)
   * [\_jira\_map\_cells](#backlogops.wizard_helpers._jira_map_cells)
   * [\_jira\_map\_check](#backlogops.wizard_helpers._jira_map_check)
   * [\_attr\_from\_cells](#backlogops.wizard_helpers._attr_from_cells)
@@ -4754,7 +4784,8 @@ The field-reading and parsing helpers the navigator calls live in
 :mod:`backlogops.wizard_helpers`, except the guess-by-level table readers,
 which live in :mod:`backlogops.estimate_wizard` and are handed to
 :meth:`_Navigator.ask_guess`; the one-screen form toolkit lives in
-:mod:`backlogops.wizard_forms`. The small domain helper
+:mod:`backlogops.wizard_forms`, and the list matrix toolkit in
+:mod:`backlogops.wizard_matrix`. The small domain helper
 :func:`_ask_display` is shared by the configuration and preset wizards.
 
 <a id="backlogops.wizard_navigator._Walk"></a>
@@ -5016,6 +5047,17 @@ def ask_form(question: str,
 ```
 
 Ask a whole form on one screen, pre-filled from a seed result.
+
+<a id="backlogops.wizard_navigator._Navigator.ask_matrix"></a>
+
+#### ask\_matrix
+
+```python
+def ask_matrix(matrix: ListMatrix, *,
+               seed: Sequence[FormResult] = ()) -> list[FormResult]
+```
+
+Ask a list matrix on one screen, pre-filled from seed rows.
 
 <a id="backlogops.wizard_navigator._Navigator.ask_preset_name"></a>
 
@@ -12326,9 +12368,9 @@ A backlog item nobody has estimated can be given a best guess by level,
 in story points and, where remaining time estimates are also used, in
 remaining time. Both guesses are asked the same way: one form says
 whether to guess at all and whether to fill in the levels between and
-beyond the ones given, and one variable-row table then gives a value to
-each level. :func:`_read_guess` asks that table for either kind, told
-how by a :class:`_GuessKind`.
+beyond the ones given, and one list matrix then gives a value to each
+level, a level per row. :func:`_read_guess` asks that matrix for either
+kind, told how by a :class:`_GuessKind`.
 
 Remaining time also needs a focus factor: the configuration has a
 default one, and each team may have one of its own, which is asked only
@@ -12343,55 +12385,41 @@ when remaining time is enabled.
 class _GuessKind()
 ```
 
-How one kind of guess by level is asked as a table.
+How one kind of guess by level is asked as a list matrix.
 
 **Attributes**:
 
-- `header` - The header of the value column.
-- `instruction` - The text shown above the table.
-- `value_error` - The feedback on a value cell that cannot be read.
-- `row_error` - The re-ask reason when a row cannot be read.
-- `parse` - Returns the value a cell says, or None when it says none.
-- `rows` - Returns the level and value text of each level of a guess.
+- `instruction` - The text shown above the matrix.
+- `column` - The value column beside the level column, keyed 'value'.
+- `rows` - Returns the level and value cell of each level of a guess.
+- `value` - Returns the value of a matrix row whose cells are valid.
 - `build` - Returns the guess of the given levels and values, with the
   interpolate and extrapolate settings.
 
-<a id="backlogops.estimate_wizard._guess_check"></a>
+<a id="backlogops.estimate_wizard._guess_from"></a>
 
-#### \_guess\_check
-
-```python
-def _guess_check(kind: _GuessKind[V, D], table: list[list[Optional[str]]],
-                 position: tuple[int, int]) -> tuple[bool, str]
-```
-
-Give early feedback that a level or value cell is valid.
-
-<a id="backlogops.estimate_wizard._guess_cells"></a>
-
-#### \_guess\_cells
+#### \_guess\_from
 
 ```python
-def _guess_cells(kind: _GuessKind[V, D], seed: Optional[D],
-                 rows: int) -> list[list[TableCell]]
+def _guess_from(kind: _GuessKind[V, D], interpolate: bool, extrapolate: bool,
+                rows: list[FormResult]) -> D
 ```
 
-Return the table rows filled from a seed, or ``rows`` empty ones.
+Return the guess of the matrix rows, whose cells are all valid.
 
-<a id="backlogops.estimate_wizard._parse_guess"></a>
+<a id="backlogops.estimate_wizard._guess_rule"></a>
 
-#### \_parse\_guess
+#### \_guess\_rule
 
 ```python
-def _parse_guess(
-        kind: _GuessKind[V, D],
-        table: list[list[Optional[str]]]) -> Optional[list[tuple[int, V]]]
+def _guess_rule(kind: _GuessKind[V, D], interpolate: bool, extrapolate: bool,
+                rows: list[FormResult]) -> Optional[str]
 ```
 
-Return the level and value of every row, or None on a bad cell.
+Return why the guess of the matrix rows is refused, or None.
 
-The values are only read here; whether they make sense together is
-left to the validation of the configuration class itself.
+The rule runs after every change, so the error report of the check
+is discarded; its message is shown in the matrix instead.
 
 <a id="backlogops.estimate_wizard._guess_problem"></a>
 
@@ -12419,32 +12447,34 @@ def _read_guess(ui: WizardUiBridge,
                 seed: Optional[D] = None) -> D
 ```
 
-Ask a guess by level as one variable-row table question.
+Ask a guess by level as one list matrix, a level per row.
 
 Two rows are asked for when a level between or beyond the given ones
 is to be guessed, because a growth factor is worked out from two
-levels. Each cell is checked as it is entered, and the whole table is
-then checked by validating the configuration it builds.
-
-<a id="backlogops.estimate_wizard._parse_points"></a>
-
-#### \_parse\_points
-
-```python
-def _parse_points(text: Optional[str]) -> Optional[float]
-```
-
-Return ``text`` as story points, or None when it is no number.
+levels. Each cell is checked as it is entered, and the whole matrix
+by validating the configuration it builds. The returned guess is
+validated too, which the rule has already accepted, since validating
+also sorts its levels and builds its lookup.
 
 <a id="backlogops.estimate_wizard._points_rows"></a>
 
 #### \_points\_rows
 
 ```python
-def _points_rows(points: DefaultStoryPoints) -> list[tuple[int, str]]
+def _points_rows(points: DefaultStoryPoints) -> list[tuple[int, object]]
 ```
 
-Return the level and story points text of each given level.
+Return the level and story points of each given level.
+
+<a id="backlogops.estimate_wizard._points_value"></a>
+
+#### \_points\_value
+
+```python
+def _points_value(row: FormResult) -> float
+```
+
+Return the story points of a matrix row.
 
 <a id="backlogops.estimate_wizard._points_level"></a>
 
@@ -12471,7 +12501,7 @@ Return the default story points of the given levels and settings.
 
 #### \_POINTS\_KIND
 
-How the default story points table is asked.
+How the default story points matrix is asked.
 
 <a id="backlogops.estimate_wizard._read_def_points"></a>
 
@@ -12485,24 +12515,34 @@ def _read_def_points(
         seed: Optional[DefaultStoryPoints] = None) -> DefaultStoryPoints
 ```
 
-Ask the default story points as one variable-row table question.
+Ask the default story points as one list matrix, a level per row.
 
-<a id="backlogops.estimate_wizard._parse_time"></a>
+<a id="backlogops.estimate_wizard._is_duration"></a>
 
-#### \_parse\_time
+#### \_is\_duration
 
 ```python
-def _parse_time(text: Optional[str]) -> Optional[timedelta]
+def _is_duration(text: str) -> bool
 ```
 
-Return ``text`` as a remaining time, or None when it is none.
+Return whether ``text`` is a remaining time.
+
+<a id="backlogops.estimate_wizard._time_value"></a>
+
+#### \_time\_value
+
+```python
+def _time_value(row: FormResult) -> timedelta
+```
+
+Return the remaining time of a matrix row, whose text is valid.
 
 <a id="backlogops.estimate_wizard._time_rows"></a>
 
 #### \_time\_rows
 
 ```python
-def _time_rows(config: RemainingTimeConfig) -> list[tuple[int, str]]
+def _time_rows(config: RemainingTimeConfig) -> list[tuple[int, object]]
 ```
 
 Return the level and remaining time text of each given level.
@@ -12536,7 +12576,11 @@ Return remaining time enabled with a focus factor and a guess.
 def _time_kind(focus: float) -> _GuessKind[timedelta, RemainingTimeConfig]
 ```
 
-Return how the default remaining time table is asked.
+Return how the default remaining time matrix is asked.
+
+The remaining time is a text cell read as hours, minutes and seconds
+(see :mod:`backlogops.duration_text`), the way a remaining time is
+written everywhere else, rather than a duration cell of the bridge.
 
 <a id="backlogops.estimate_wizard._guess_fields"></a>
 
@@ -12599,8 +12643,8 @@ Ask what an unestimated backlog item is worked with.
 
 Whether to guess at all, and whether to fill in the levels between
 and beyond the ones given, are asked on one form; the levels
-themselves are then one table, which is only asked for when there is
-a guess to make.
+themselves are then one list matrix, which is only asked for when
+there is a guess to make.
 
 <a id="backlogops.estimate_wizard._FOCUS_HELP"></a>
 
@@ -12670,8 +12714,8 @@ Ask whether remaining time is used, and how it is guessed.
 Whether to use remaining time, the default focus factor, whether to
 guess at all, and whether to fill in the levels between and beyond
 the ones given, are asked on one form. When remaining time is not
-used, nothing more is asked. The levels are then one table, which is
-only asked for when there is a guess to make.
+used, nothing more is asked. The levels are then one list matrix,
+which is only asked for when there is a guess to make.
 
 <a id="backlogops.estimate_wizard._team_focus_fields"></a>
 
@@ -16348,6 +16392,239 @@ A field missing from the returned list is not on the issue's edit
 screen for its issue type, so it cannot be set through the issue edit
 REST endpoint. This explains why a mapped field is skipped on write.
 
+<a id="backlogops.wizard_matrix"></a>
+
+# backlogops.wizard\_matrix
+
+Ask a list of items as one matrix form: a header row, one row per item.
+
+A list matrix asks a variable number of similar items, such as the holiday
+periods of the company or the members of a team, on a single screen through
+the ``ask_matrix_form`` method of a ``WizardUiBridge``. The user sees every
+item at once and appends or deletes the last row, instead of first saying
+how many items there are.
+
+Each column is a :class:`~backlogops.wizard_forms.FormField`: its short
+question is the column header, its ask is the cell shown in every item row,
+and its error and value functions check and read the answer to that cell.
+Each item row is read back as a :class:`~backlogops.wizard_forms.FormResult`
+keyed by column key, so a matrix row is read with the same strict getters
+as a form. A rule checks what spans cells, such as an end date before its
+start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
+:func:`all_rules` build the common rules.
+
+The rows can only grow or shrink at the end, so the position of a row never
+changes while the matrix is asked. A seed row whose choice is no longer
+offered, such as a member whose person was removed, is left out.
+
+<a id="backlogops.wizard_matrix._HEADER_ROWS"></a>
+
+#### \_HEADER\_ROWS
+
+The number of header rows above the item rows.
+
+<a id="backlogops.wizard_matrix._CONSOLE"></a>
+
+#### \_CONSOLE
+
+Ask a console one item row after the other, naming each cell.
+
+<a id="backlogops.wizard_matrix._no_rows_rule"></a>
+
+#### \_no\_rows\_rule
+
+```python
+def _no_rows_rule(_rows: list[FormResult]) -> Optional[str]
+```
+
+Report no problem that spans cells.
+
+<a id="backlogops.wizard_matrix.ListMatrix"></a>
+
+## ListMatrix Objects
+
+```python
+@dataclass(frozen=True)
+class ListMatrix()
+```
+
+A list matrix: its question, columns, row limits and rule.
+
+**Attributes**:
+
+- `question` - The instruction shown above the matrix.
+- `columns` - One form field per column, in left-to-right order.
+- `min_rows` - The fewest item rows the user may leave.
+- `max_rows` - The most item rows the user may have.
+- `rule` - Returns a problem spanning the cells of the rows, or None.
+  It is only called when every cell is valid on its own, so it
+  may read the rows with the strict getters.
+
+<a id="backlogops.wizard_matrix.run_matrix"></a>
+
+#### run\_matrix
+
+```python
+def run_matrix(
+    bridge: WizardUiBridge,
+    matrix: ListMatrix,
+    seed: Sequence[FormResult] = ()) -> list[FormResult]
+```
+
+Ask a list matrix and return its validated item rows.
+
+The matrix starts with one row per seed row, each cell on its seed
+value, and at least ``min_rows`` rows. A bridge that validates on
+submit returns only valid answers; a plain console bridge may return
+an invalid matrix, which is asked again with the problem shown and
+the user's own answers kept.
+
+<a id="backlogops.wizard_matrix._fits"></a>
+
+#### \_fits
+
+```python
+def _fits(columns: Sequence[FormField], row: FormResult) -> bool
+```
+
+Return whether every choice of a seed row is still offered.
+
+<a id="backlogops.wizard_matrix._request"></a>
+
+#### \_request
+
+```python
+def _request(matrix: ListMatrix, rows: Sequence[FormResult]) -> MatrixRequest
+```
+
+Return the matrix request that starts on the given rows.
+
+<a id="backlogops.wizard_matrix._shape"></a>
+
+#### \_shape
+
+```python
+def _shape(items: int, width: int) -> MatrixDimension
+```
+
+Return the dimensions of a matrix with ``items`` item rows.
+
+<a id="backlogops.wizard_matrix._cell_at"></a>
+
+#### \_cell\_at
+
+```python
+def _cell_at(columns: Sequence[FormField], rows: Sequence[FormResult],
+             position: CellPosition) -> AskCell
+```
+
+Return the header label, or the item cell on its seed value.
+
+<a id="backlogops.wizard_matrix._name_cell"></a>
+
+#### \_name\_cell
+
+```python
+def _name_cell(columns: Sequence[FormField], _answers: AnswerCells,
+               position: CellPosition) -> str
+```
+
+Name a cell by its item number and column, as in 'Row 2, Name'.
+
+<a id="backlogops.wizard_matrix._validate"></a>
+
+#### \_validate
+
+```python
+def _validate(matrix: ListMatrix, answers: AnswerCells,
+              changed: Optional[CellPosition]) -> PartMatrixValidationRes
+```
+
+Validate the current answers for the bridge's live feedback.
+
+<a id="backlogops.wizard_matrix._items"></a>
+
+#### \_items
+
+```python
+def _items(answers: AnswerCells) -> list[list[AnswerCell]]
+```
+
+Return the answers of the item rows, below the header.
+
+<a id="backlogops.wizard_matrix._input"></a>
+
+#### \_input
+
+```python
+def _input(cell: Optional[AnswerCell]) -> AnswerCell
+```
+
+Return the answer of an input cell, which an item row only holds.
+
+<a id="backlogops.wizard_matrix._problem"></a>
+
+#### \_problem
+
+```python
+def _problem(matrix: ListMatrix, items: list[list[AnswerCell]],
+             changed: Optional[CellPosition]) -> Optional[str]
+```
+
+Return the most relevant problem of the matrix, or None when valid.
+
+The own problem of the changed cell comes first, then that of the
+first invalid cell, and only when every cell is valid the rule.
+
+<a id="backlogops.wizard_matrix._cell_errors"></a>
+
+#### \_cell\_errors
+
+```python
+def _cell_errors(columns: Sequence[FormField],
+                 items: list[list[AnswerCell]]) -> dict[CellPosition, str]
+```
+
+Return the named own problem of each invalid cell, in row order.
+
+<a id="backlogops.wizard_matrix.each_row"></a>
+
+#### each\_row
+
+```python
+def each_row(
+    rule: Callable[[FormResult], Optional[str]]
+) -> Callable[[list[FormResult]], Optional[str]]
+```
+
+Return a matrix rule that checks every row, naming the first bad one.
+
+<a id="backlogops.wizard_matrix.unique_rule"></a>
+
+#### unique\_rule
+
+```python
+def unique_rule(key: str,
+                what: str) -> Callable[[list[FormResult]], Optional[str]]
+```
+
+Return a matrix rule rejecting a text in two rows, ignoring case.
+
+A blank text is not compared, so an optional column may be left blank
+in several rows.
+
+<a id="backlogops.wizard_matrix.all_rules"></a>
+
+#### all\_rules
+
+```python
+def all_rules(
+    *rules: Callable[[list[FormResult]], Optional[str]]
+) -> Callable[[list[FormResult]], Optional[str]]
+```
+
+Return a matrix rule giving the first problem of the given rules.
+
 <a id="backlogops.jira_update_releases"></a>
 
 # backlogops.jira\_update\_releases
@@ -16919,6 +17196,12 @@ class FormField()
 
 One form field: what to ask, how to validate and how to parse it.
 
+A field also serves as a column of a list matrix (see
+:mod:`backlogops.wizard_matrix`): every Ask*Field is also the matching
+Ask*Cell, so the ask is shown in each item row and its short question
+is the column header. The error and value functions therefore take
+the answer to a cell, which the answer to a field also is.
+
 **Attributes**:
 
 - `key` - The name the wizard uses to read this field's answer.
@@ -17151,7 +17434,7 @@ fields get no start value and are always asked afresh.
 
 ```python
 def _values_of(fields: Sequence[FormField],
-               answers: Sequence[AnswerField]) -> dict[str, object]
+               answers: Sequence[AnswerCell]) -> dict[str, object]
 ```
 
 Return the typed value of every field, keyed by field key.
@@ -17222,7 +17505,7 @@ Return the most relevant message to show below the form.
 #### \_answer\_text
 
 ```python
-def _answer_text(answer: AnswerField) -> Optional[str]
+def _answer_text(answer: AnswerCell) -> Optional[str]
 ```
 
 Return the string an answer holds, or None when it holds none.
@@ -17232,7 +17515,7 @@ Return the string an answer holds, or None when it holds none.
 #### \_answer\_path
 
 ```python
-def _answer_path(answer: AnswerField) -> Optional[Path]
+def _answer_path(answer: AnswerCell) -> Optional[Path]
 ```
 
 Return the Path an answer holds, or None when it holds none.
@@ -17375,12 +17658,15 @@ Return a yes/no field with the given default.
 def int_field(key: str,
               question: str,
               *,
-              default: int,
+              default: Optional[int] = None,
               minimum: Optional[int] = None,
               maximum: Optional[int] = None) -> FormField
 ```
 
-Return an integer field pre-filled with its default.
+Return an integer field, pre-filled with its default if it has one.
+
+A field with no default must be filled in, such as the level number
+of a row the user adds to a list matrix.
 
 <a id="backlogops.wizard_forms.number_field"></a>
 
@@ -17390,15 +17676,73 @@ Return an integer field pre-filled with its default.
 def number_field(key: str,
                  question: str,
                  *,
-                 default: float,
+                 default: Optional[float] = None,
                  minimum: Optional[float] = None,
                  maximum: Optional[float] = None) -> FormField
 ```
 
-Return a decimal field pre-filled with its default.
+Return a decimal field, pre-filled with its default if it has one.
 
 The field itself checks that the answer is a number within the
-inclusive bounds and returns the default for a blank answer.
+inclusive bounds and returns the default for a blank answer. A field
+with no default must be filled in.
+
+<a id="backlogops.wizard_forms._required_error"></a>
+
+#### \_required\_error
+
+```python
+def _required_error(
+        default: Optional[object]) -> Callable[[AnswerCell], Optional[str]]
+```
+
+Return the error check of a field that has the given default.
+
+A field with a default always has a value, so it needs no check of
+its own; a field without one rejects an empty answer.
+
+<a id="backlogops.wizard_forms._empty_error"></a>
+
+#### \_empty\_error
+
+```python
+def _empty_error(answer: AnswerCell) -> Optional[str]
+```
+
+Reject an empty answer.
+
+<a id="backlogops.wizard_forms.checked_text_field"></a>
+
+#### checked\_text\_field
+
+```python
+def checked_text_field(key: str,
+                       question: str,
+                       valid: Callable[[str], bool],
+                       error: str,
+                       *,
+                       help_text: Optional[str] = None) -> FormField
+```
+
+Return a required text field whose text must pass a check.
+
+The answer is the text itself, so it can be offered again as the
+start value of the field; the caller converts it once it is valid,
+such as a remaining time written as hours, minutes and seconds.
+
+<a id="backlogops.wizard_forms.opt_choice_field"></a>
+
+#### opt\_choice\_field
+
+```python
+def opt_choice_field(key: str,
+                     question: str,
+                     choices: Sequence[str],
+                     *,
+                     help_text: Optional[str] = None) -> FormField
+```
+
+Return a single-choice field that may be left without a choice.
 
 <a id="backlogops.wizard_forms.date_field"></a>
 
@@ -17431,7 +17775,7 @@ Return an optional date field that may be left blank.
 #### \_no\_error
 
 ```python
-def _no_error(_answer: AnswerField) -> Optional[str]
+def _no_error(_answer: AnswerCell) -> Optional[str]
 ```
 
 Report no own error for a field that validates itself.
@@ -17441,7 +17785,7 @@ Report no own error for a field that validates itself.
 #### \_flag\_value
 
 ```python
-def _flag_value(answer: AnswerField) -> object
+def _flag_value(answer: AnswerCell) -> object
 ```
 
 Return the boolean an answer holds.
@@ -17451,7 +17795,7 @@ Return the boolean an answer holds.
 #### \_int\_value
 
 ```python
-def _int_value(answer: AnswerField) -> object
+def _int_value(answer: AnswerCell) -> object
 ```
 
 Return the integer an answer holds, or None when not yet valid.
@@ -17465,7 +17809,7 @@ getters check the type only when the accepted answer is read.
 #### \_float\_value
 
 ```python
-def _float_value(answer: AnswerField) -> object
+def _float_value(answer: AnswerCell) -> object
 ```
 
 Return the decimal an answer holds, or None when not yet valid.
@@ -17475,7 +17819,7 @@ Return the decimal an answer holds, or None when not yet valid.
 #### \_answer\_date
 
 ```python
-def _answer_date(answer: AnswerField) -> Optional[date]
+def _answer_date(answer: AnswerCell) -> Optional[date]
 ```
 
 Return the date an answer holds, or None when it is blank.
@@ -17496,8 +17840,12 @@ display and the Jira integration. They drive any ``WizardUiBridge`` of
 ``wizard_ui_bridge``, so the same wizard logic runs on a console text
 interface, a Textual full-screen interface or a graphical user interface.
 
-Each repeated part is asked by first requesting a count and then collecting
-exactly that many items, so there are no open-ended "add another?" prompts.
+The repeated parts of the workforce (the company periods, the persons and
+their work-hour exceptions, and the members, full-time-equivalent
+exceptions and aliases of a team) are each asked as one list matrix, where
+the user sees every item and adds or deletes rows. The teams themselves are
+asked by first requesting a count and then collecting exactly that many
+teams, so there are no open-ended "add another?" prompts.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in
@@ -17717,13 +18065,55 @@ Return the levels, or None when they match the default levels.
 
 #### \_COMPANY\_QUESTION
 
-Instruction shown above the combined company work-hours form.
+Instruction shown above the company weekly work-hours form.
 
-<a id="backlogops.backlog_ops_wizard._MAX_EXCEPTIONS"></a>
+<a id="backlogops.backlog_ops_wizard._PERIODS_QUESTION"></a>
 
-#### \_MAX\_EXCEPTIONS
+#### \_PERIODS\_QUESTION
 
-Upper bound on the number of extra company periods the wizard adds.
+Instruction shown above the company periods matrix.
+
+<a id="backlogops.backlog_ops_wizard._PERSONS_QUESTION"></a>
+
+#### \_PERSONS\_QUESTION
+
+Instruction shown above the persons matrix.
+
+<a id="backlogops.backlog_ops_wizard._MEMBERS_QUESTION"></a>
+
+#### \_MEMBERS\_QUESTION
+
+Instruction shown above the team members matrix.
+
+<a id="backlogops.backlog_ops_wizard._FTE_QUESTION"></a>
+
+#### \_FTE\_QUESTION
+
+Instruction shown above the team full-time-equivalent exceptions.
+
+<a id="backlogops.backlog_ops_wizard._ALIASES_QUESTION"></a>
+
+#### \_ALIASES\_QUESTION
+
+Instruction shown above the team aliases matrix.
+
+<a id="backlogops.backlog_ops_wizard._MAX_PERIODS"></a>
+
+#### \_MAX\_PERIODS
+
+Upper bound on the number of rows of a matrix of periods.
+
+<a id="backlogops.backlog_ops_wizard._MAX_PERSONS"></a>
+
+#### \_MAX\_PERSONS
+
+Upper bound on the number of persons in the persons matrix.
+
+<a id="backlogops.backlog_ops_wizard._MAX_ALIASES"></a>
+
+#### \_MAX\_ALIASES
+
+Upper bound on the number of aliases of one team.
 
 <a id="backlogops.backlog_ops_wizard._build_company"></a>
 
@@ -17734,11 +18124,7 @@ def _build_company(nav: _Navigator,
                    default: Optional[AvailableTeams]) -> CompanyWorkHours
 ```
 
-Ask for the company weekly schedule and holiday periods.
-
-The weekly work hours and the first holiday, closure or special-work
-period are asked together on one form; any further periods each get
-their own form whose question lists the periods entered so far.
+Ask the company weekly schedule on a form, then its periods matrix.
 
 <a id="backlogops.backlog_ops_wizard._schedule_fields"></a>
 
@@ -17753,26 +18139,6 @@ Return one work-hours field per week day, Monday first.
 A day has between zero and twenty-four work hours, so the float field
 enforces that inclusive range.
 
-<a id="backlogops.backlog_ops_wizard._company_fields"></a>
-
-#### \_company\_fields
-
-```python
-def _company_fields() -> list[FormField]
-```
-
-Return the combined company schedule and first-period fields.
-
-<a id="backlogops.backlog_ops_wizard._company_rule"></a>
-
-#### \_company\_rule
-
-```python
-def _company_rule(values: FormResult) -> tuple[Optional[str], set[str]]
-```
-
-Disable the period fields with no periods, else order-check them.
-
 <a id="backlogops.backlog_ops_wizard._company_seed"></a>
 
 #### \_company\_seed
@@ -17781,7 +18147,7 @@ Disable the period fields with no periods, else order-check them.
 def _company_seed(company: Optional[CompanyWorkHours]) -> Optional[FormResult]
 ```
 
-Return the combined company form values from stored work hours.
+Return the company weekly work-hours form values, if stored.
 
 <a id="backlogops.backlog_ops_wizard._schedule_from"></a>
 
@@ -17791,85 +18157,17 @@ Return the combined company form values from stored work hours.
 def _schedule_from(values: FormResult) -> ScheduleWorkHours
 ```
 
-Return the weekly schedule read from the combined company form.
+Return the weekly schedule read from the company form.
 
-<a id="backlogops.backlog_ops_wizard._build_exceptions"></a>
+<a id="backlogops.backlog_ops_wizard._periods_matrix"></a>
 
-#### \_build\_exceptions
-
-```python
-def _build_exceptions(
-        nav: _Navigator, values: FormResult,
-        stored: list[ExceptionWorkHours]) -> list[ExceptionWorkHours]
-```
-
-Return the company periods, the first from the combined form.
-
-<a id="backlogops.backlog_ops_wizard._more_exceptions"></a>
-
-#### \_more\_exceptions
+#### \_periods\_matrix
 
 ```python
-def _more_exceptions(
-        nav: _Navigator, count: int, first: ExceptionWorkHours,
-        seeds: list[ExceptionWorkHours]) -> list[ExceptionWorkHours]
+def _periods_matrix(question: str, min_rows: int) -> ListMatrix
 ```
 
-Collect the additional company periods after the first one.
-
-Each period is asked on its own form whose question lists the periods
-entered so far. The running list is reset on the first item, so a
-replayed sub-level after a back or cancel request does not double it.
-
-<a id="backlogops.backlog_ops_wizard._more_question"></a>
-
-#### \_more\_question
-
-```python
-def _more_question(shown: list[ExceptionWorkHours]) -> str
-```
-
-Return the next-period question listing the periods entered so far.
-
-<a id="backlogops.backlog_ops_wizard._period_line"></a>
-
-#### \_period\_line
-
-```python
-def _period_line(period: ExceptionWorkHours) -> str
-```
-
-Return a one-line summary of one exception period.
-
-<a id="backlogops.backlog_ops_wizard._period_values"></a>
-
-#### \_period\_values
-
-```python
-def _period_values(period: ExceptionWorkHours) -> dict[str, object]
-```
-
-Return the form values for one work-hour exception period.
-
-<a id="backlogops.backlog_ops_wizard._exc_seed"></a>
-
-#### \_exc\_seed
-
-```python
-def _exc_seed(exc: Optional[ExceptionWorkHours]) -> Optional[FormResult]
-```
-
-Return the work-hour exception form values from an exception.
-
-<a id="backlogops.backlog_ops_wizard._period_rule"></a>
-
-#### \_period\_rule
-
-```python
-def _period_rule(values: FormResult) -> tuple[Optional[str], set[str]]
-```
-
-Reject an end date that falls before its start date.
+Return the matrix of work-hour exception periods, one per row.
 
 <a id="backlogops.backlog_ops_wizard._exception_fields"></a>
 
@@ -17879,7 +18177,27 @@ Reject an end date that falls before its start date.
 def _exception_fields() -> list[FormField]
 ```
 
-Return the fields of the one-screen work-hour exception form.
+Return the columns of a work-hour exception period.
+
+<a id="backlogops.backlog_ops_wizard._period_rows"></a>
+
+#### \_period\_rows
+
+```python
+def _period_rows(periods: list[ExceptionWorkHours]) -> list[FormResult]
+```
+
+Return the matrix rows of stored work-hour exception periods.
+
+<a id="backlogops.backlog_ops_wizard._period_rule"></a>
+
+#### \_period\_rule
+
+```python
+def _period_rule(values: FormResult) -> Optional[str]
+```
+
+Reject an end date that falls before its start date.
 
 <a id="backlogops.backlog_ops_wizard._period_from"></a>
 
@@ -17889,19 +18207,7 @@ Return the fields of the one-screen work-hour exception form.
 def _period_from(values: FormResult) -> ExceptionWorkHours
 ```
 
-Return one exception period from a form's period fields.
-
-<a id="backlogops.backlog_ops_wizard._ask_exception"></a>
-
-#### \_ask\_exception
-
-```python
-def _ask_exception(
-        nav: _Navigator,
-        seed: Optional[ExceptionWorkHours] = None) -> ExceptionWorkHours
-```
-
-Ask for one work-hour exception period on a single form.
+Return one exception period from a row of a periods matrix.
 
 <a id="backlogops.backlog_ops_wizard._build_persons"></a>
 
@@ -17912,42 +18218,45 @@ def _build_persons(nav: _Navigator,
                    default: Optional[AvailableTeams]) -> dict[str, Person]
 ```
 
-Ask for a counted list of persons and their exceptions.
+Ask the persons on a matrix, then the exceptions of each ticked one.
 
-<a id="backlogops.backlog_ops_wizard._person_fields"></a>
+The stored exceptions of a person pre-fill that person's exceptions
+matrix, found by the person's name.
 
-#### \_person\_fields
+<a id="backlogops.backlog_ops_wizard._persons_matrix"></a>
 
-```python
-def _person_fields(taken: set[str]) -> list[FormField]
-```
-
-Return the name and exception-count fields of a person form.
-
-<a id="backlogops.backlog_ops_wizard._person_seed"></a>
-
-#### \_person\_seed
+#### \_persons\_matrix
 
 ```python
-def _person_seed(seed: Optional[Person]) -> Optional[FormResult]
+def _persons_matrix() -> ListMatrix
 ```
 
-Return the person form values from a person.
+Return the matrix of person names and their exception ticks.
+
+<a id="backlogops.backlog_ops_wizard._person_row"></a>
+
+#### \_person\_row
+
+```python
+def _person_row(person: Person) -> FormResult
+```
+
+Return the persons matrix row of a stored person.
 
 <a id="backlogops.backlog_ops_wizard._ask_person"></a>
 
 #### \_ask\_person
 
 ```python
-def _ask_person(nav: _Navigator,
-                persons: dict[str, Person],
-                seed: Optional[Person] = None) -> Person
+def _ask_person(nav: _Navigator, stored: dict[str, list[ExceptionWorkHours]],
+                row: Optional[FormResult]) -> Person
 ```
 
-Ask a person's name and exception count, then the exceptions.
+Return the person of one matrix row, asking its exceptions if ticked.
 
-The name and the number of personal work-hour exceptions are one
-form; each exception period is then a separate form.
+Every person row is its own counted item, also when it is not ticked,
+so the exceptions remembered for a row stay with that row when another
+person is unticked. A ticked person has at least one exception.
 
 <a id="backlogops.backlog_ops_wizard._build_teams"></a>
 
@@ -17966,19 +18275,16 @@ Ask for a counted list of teams and their memberships.
 #### \_team\_fields
 
 ```python
-def _team_fields(person_names: list[str], seed: Optional[Team],
-                 focus: Optional[float]) -> list[FormField]
+def _team_fields(focus: Optional[float]) -> list[FormField]
 ```
 
-Return the fields of the combined team form.
+Return the fields of the team form.
 
-The team name, the number of members and aliases, the velocity and
-the sprint length are asked together, followed by whether the team
-has a focus factor of its own and which, when ``focus`` is the
-default focus factor rather than None. The member count is capped at
-the number of persons, since a person joins a team at most once. The
-full-time-equivalent sum is asked later, after the members, so it can
-default to the entered member count.
+The team name, the velocity and the sprint length are asked together,
+followed by whether the team has a focus factor of its own and which,
+when ``focus`` is the default focus factor rather than None. The
+members, the full-time-equivalent sum and the aliases are asked after
+the form.
 
 <a id="backlogops.backlog_ops_wizard._team_seed"></a>
 
@@ -17988,7 +18294,7 @@ default to the entered member count.
 def _team_seed(team: Optional[Team]) -> Optional[FormResult]
 ```
 
-Return the combined team form values from a team.
+Return the team form values from a team.
 
 <a id="backlogops.backlog_ops_wizard._ask_team"></a>
 
@@ -18002,119 +18308,152 @@ def _ask_team(nav: _Navigator,
               focus: Optional[float] = None) -> Team
 ```
 
-Ask for one team on one form, then its members, sum-FTE and aliases.
+Ask one team: its form, members, sum-FTE and aliases.
 
-The name, member and alias counts, velocity and sprint length are one
-form, with the own focus factor when ``focus`` is the default one
-rather than None. The members follow, then the full-time-equivalent
-sum (which defaults to the number of members entered), then the
-aliases. A team not asked for a focus factor keeps the one it had.
+The name, velocity and sprint length are one form, with the own focus
+factor when ``focus`` is the default one rather than None. The members
+and their full-time-equivalent exceptions follow in a sub-level of
+their own, so the questions after them keep their place when there is
+no person to choose. Then the full-time-equivalent sum (which defaults
+to the sum of the members' full-time equivalents) and the aliases are
+asked. A team not asked for a focus factor keeps the one it had.
 
 <a id="backlogops.backlog_ops_wizard._ask_sum_fte"></a>
 
 #### \_ask\_sum\_fte
 
 ```python
-def _ask_sum_fte(nav: _Navigator, velocity: float, member_count: int,
+def _ask_sum_fte(nav: _Navigator, velocity: float, members: list[Membership],
                  seed: Optional[float]) -> float
 ```
 
 Ask the sum of full-time equivalents that matches the velocity.
 
-It defaults to the number of members entered, the common case where
-every member works full time, and its question names the velocity.
+It defaults to the sum of the members' full-time equivalents, rounded
+to hide floating-point noise, and starts on the stored sum when there
+is one. Its question names the velocity. The sum must be positive, so
+a team without members must be given one.
+
+<a id="backlogops.backlog_ops_wizard._sum_fte_rule"></a>
+
+#### \_sum\_fte\_rule
+
+```python
+def _sum_fte_rule(values: FormResult) -> tuple[Optional[str], set[str]]
+```
+
+Reject a sum of full-time equivalents that is not positive.
 
 <a id="backlogops.backlog_ops_wizard._build_aliases"></a>
 
 #### \_build\_aliases
 
 ```python
-def _build_aliases(nav: _Navigator, count: int, seq: list[str]) -> list[str]
+def _build_aliases(nav: _Navigator, seq: list[str]) -> list[str]
 ```
 
-Collect ``count`` team aliases, pre-filled from the seed aliases.
+Ask the team aliases on a matrix, pre-filled from the seed aliases.
 
 <a id="backlogops.backlog_ops_wizard._build_members"></a>
 
 #### \_build\_members
 
 ```python
-def _build_members(nav: _Navigator, person_names: list[str], count: int,
+def _build_members(nav: _Navigator, person_names: list[str],
                    seq: list[Membership]) -> list[Membership]
 ```
 
-Collect ``count`` memberships of distinct persons, seeded when known.
+Ask the team members on a matrix, then their FTE exceptions.
 
-A person joins a team at most once, so each membership is chosen from
-the persons not yet members of this team; the count is capped at the
-number of persons on the team form.
+Nothing is asked when there is no person to choose, and the
+full-time-equivalent exceptions are not asked when the team has no
+members. A person joins a team at most once.
 
-<a id="backlogops.backlog_ops_wizard._membership_fields"></a>
+<a id="backlogops.backlog_ops_wizard._members_matrix"></a>
 
-#### \_membership\_fields
-
-```python
-def _membership_fields(person_names: list[str]) -> list[FormField]
-```
-
-Return the fields of the one-screen team membership form.
-
-<a id="backlogops.backlog_ops_wizard._member_seed"></a>
-
-#### \_member\_seed
+#### \_members\_matrix
 
 ```python
-def _member_seed(member: Optional[Membership]) -> Optional[FormResult]
+def _members_matrix(person_names: list[str]) -> ListMatrix
 ```
 
-Return the membership form values from a membership.
+Return the matrix of team members, at most one row per person.
 
-<a id="backlogops.backlog_ops_wizard._ask_membership"></a>
+<a id="backlogops.backlog_ops_wizard._fte_field"></a>
 
-#### \_ask\_membership
+#### \_fte\_field
 
 ```python
-def _ask_membership(nav: _Navigator,
-                    person_names: list[str],
-                    seed: Optional[Membership] = None) -> Membership
+def _fte_field() -> FormField
 ```
 
-Ask a membership and its FTE-exception count, then the exceptions.
+Return the full-time-equivalent column of a member or exception.
 
-The person, full-time equivalent, dates and the number of FTE
-exceptions are one form; each FTE exception period is then a separate
-form.
+<a id="backlogops.backlog_ops_wizard._member_row"></a>
 
-<a id="backlogops.backlog_ops_wizard._fte_exception_fields"></a>
-
-#### \_fte\_exception\_fields
+#### \_member\_row
 
 ```python
-def _fte_exception_fields() -> list[FormField]
+def _member_row(member: Membership) -> FormResult
 ```
 
-Return the fields of the one-screen full-time-equivalent form.
+Return the members matrix row of a stored membership.
 
-<a id="backlogops.backlog_ops_wizard._fte_seed"></a>
+<a id="backlogops.backlog_ops_wizard._membership_from"></a>
 
-#### \_fte\_seed
+#### \_membership\_from
 
 ```python
-def _fte_seed(exc: Optional[FteException]) -> Optional[FormResult]
+def _membership_from(row: FormResult,
+                     exceptions: dict[str, list[FteException]]) -> Membership
 ```
 
-Return the full-time-equivalent exception form values.
+Return the membership of one members matrix row.
 
-<a id="backlogops.backlog_ops_wizard._ask_fte_exception"></a>
+<a id="backlogops.backlog_ops_wizard._build_fte_exceptions"></a>
 
-#### \_ask\_fte\_exception
+#### \_build\_fte\_exceptions
 
 ```python
-def _ask_fte_exception(nav: _Navigator,
-                       seed: Optional[FteException] = None) -> FteException
+def _build_fte_exceptions(
+        nav: _Navigator, names: list[str],
+        seq: list[Membership]) -> dict[str, list[FteException]]
 ```
 
-Ask for one full-time-equivalent exception period on a single form.
+Ask the FTE exceptions of all members on one matrix, by member.
+
+The rows of a member keep their order, so each membership gets its
+exceptions in the order they were entered.
+
+<a id="backlogops.backlog_ops_wizard._fte_matrix"></a>
+
+#### \_fte\_matrix
+
+```python
+def _fte_matrix(names: list[str]) -> ListMatrix
+```
+
+Return the matrix of full-time-equivalent exceptions of a team.
+
+<a id="backlogops.backlog_ops_wizard._fte_row"></a>
+
+#### \_fte\_row
+
+```python
+def _fte_row(person: str, exc: FteException) -> FormResult
+```
+
+Return the FTE exceptions matrix row of a stored exception.
+
+<a id="backlogops.backlog_ops_wizard._fte_from"></a>
+
+#### \_fte\_from
+
+```python
+def _fte_from(row: FormResult) -> FteException
+```
+
+Return the FTE exception of one FTE exceptions matrix row.
 
 <a id="backlogops.order_by_dependencies"></a>
 
@@ -18964,12 +19303,14 @@ None). A level number is used as is and need not be one of ``levels``.
 Reusable field-input helpers for the wizards.
 
 The ``_read_*`` and ``_parse_*`` helpers ask and validate the single-value
-and whole-table fields, such as a preset name, the column rename maps and
-the backlog item levels, and pre-fill each from an optional seed value so a
-re-asked or default-driven question opens on the earlier answer. The
-re-runnable :class:`_Navigator` that calls them lives in
-:mod:`backlogops.wizard_navigator`; the one-screen form toolkit, which now
-asks the company work hours and its exception periods, lives in
+and whole-table fields, such as a preset name, the column rename maps, the
+backlog item levels and the status-name maps, and pre-fill each from an
+optional seed value so a re-asked or default-driven question opens on the
+earlier answer. The levels and the status-name maps are list matrices of
+:mod:`backlogops.wizard_matrix`; the column rename maps, the Jira column
+maps and the issue-type map are tables, since they start with fixed rows.
+The re-runnable :class:`_Navigator` that calls them lives in
+:mod:`backlogops.wizard_navigator`; the one-screen form toolkit lives in
 :mod:`backlogops.wizard_forms`. The small domain helper
 :func:`_backlog_map_fields` is shared by the configuration and the preset
 wizards.
@@ -19278,36 +19619,48 @@ def _split_aliases(text: Optional[str]) -> list[str]
 
 Return the trimmed, non-empty comma separated aliases in ``text``.
 
-<a id="backlogops.wizard_helpers._levels_check"></a>
+<a id="backlogops.wizard_helpers._level_columns"></a>
 
-#### \_levels\_check
-
-```python
-def _levels_check(table: list[list[Optional[str]]],
-                  position: tuple[int, int]) -> tuple[bool, str]
-```
-
-Give early feedback that a level number or name cell is valid.
-
-<a id="backlogops.wizard_helpers._parse_levels"></a>
-
-#### \_parse\_levels
+#### \_level\_columns
 
 ```python
-def _parse_levels(table: list[list[Optional[str]]]) -> Optional[list[Level]]
+def _level_columns() -> list[FormField]
 ```
 
-Return the levels from a table, or None when a cell is invalid.
+Return the columns of the backlog item levels matrix.
 
-<a id="backlogops.wizard_helpers._level_cells"></a>
+<a id="backlogops.wizard_helpers._level_rows"></a>
 
-#### \_level\_cells
+#### \_level\_rows
 
 ```python
-def _level_cells(levels: Sequence[Level]) -> list[list[TableCell]]
+def _level_rows(levels: Sequence[Level]) -> list[FormResult]
 ```
 
-Return the table rows filled from the given levels.
+Return the levels matrix rows of the given levels.
+
+<a id="backlogops.wizard_helpers._level_from"></a>
+
+#### \_level\_from
+
+```python
+def _level_from(row: FormResult) -> Level
+```
+
+Return the level of one levels matrix row.
+
+<a id="backlogops.wizard_helpers._levels_rule"></a>
+
+#### \_levels\_rule
+
+```python
+def _levels_rule(rows: list[FormResult]) -> Optional[str]
+```
+
+Return why the levels of the matrix are inconsistent, or None.
+
+The rule runs after every change, so the error report of the check is
+discarded; its message is shown in the matrix instead.
 
 <a id="backlogops.wizard_helpers._levels_problem"></a>
 
@@ -19342,13 +19695,12 @@ def _read_levels(ui: WizardUiBridge,
                  seed: Optional[list[Level]] = None) -> list[Level]
 ```
 
-Ask the backlog item levels as one variable-row table question.
+Ask the backlog item levels as one list matrix, a level per row.
 
-Each cell is checked as it is entered, and the whole table is then
-checked for consistency. An inconsistent table is re-asked with the
-user's own rows kept, so the reported duplicate can be corrected. The
-table is pre-filled from the seed levels, or from the default levels
-when no seed is given.
+Each cell is checked as it is entered, and the whole matrix for
+consistency, so a repeated level number, name or alias is reported
+while the levels are edited. The matrix is pre-filled from the seed
+levels, or from the default levels when no seed is given.
 
 <a id="backlogops.wizard_helpers._ISSUE_TYPE_INSTRUCTION"></a>
 
@@ -19414,47 +19766,51 @@ Internal status names offered as status-map targets.
 
 Upper bound on the number of status-name mappings the wizard accepts.
 
-<a id="backlogops.wizard_helpers._STATUS_TARGETS_HINT"></a>
+<a id="backlogops.wizard_helpers._BLANK_STATUS_NOTE"></a>
 
-#### \_STATUS\_TARGETS\_HINT
+#### \_BLANK\_STATUS\_NOTE
 
-Hint listing the valid internal status names.
+Note shown after the question of a status-name map matrix.
 
-<a id="backlogops.wizard_helpers._status_target"></a>
+<a id="backlogops.wizard_helpers._status_columns"></a>
 
-#### \_status\_target
-
-```python
-def _status_target(text: Optional[str]) -> Optional[str]
-```
-
-Return the internal status name in ``text`` (case-insensitive).
-
-<a id="backlogops.wizard_helpers._status_check"></a>
-
-#### \_status\_check
+#### \_status\_columns
 
 ```python
-def _status_check(table: list[list[Optional[str]]],
-                  position: tuple[int, int]) -> tuple[bool, str]
+def _status_columns() -> list[FormField]
 ```
 
-Give early feedback that a status-map row is complete and valid.
+Return the columns of a status-name map matrix.
+
+<a id="backlogops.wizard_helpers._status_row_rule"></a>
+
+#### \_status\_row\_rule
+
+```python
+def _status_row_rule(row: FormResult) -> Optional[str]
+```
+
+Require an internal status for a row with a file status name.
+
+<a id="backlogops.wizard_helpers._status_rows"></a>
+
+#### \_status\_rows
+
+```python
+def _status_rows(mapping: Optional[dict[str, Status]]) -> list[FormResult]
+```
+
+Return the status-name map matrix rows of a stored map.
 
 <a id="backlogops.wizard_helpers._parse_status_map"></a>
 
 #### \_parse\_status\_map
 
 ```python
-def _parse_status_map(
-        table: list[list[Optional[str]]]) -> Optional[dict[str, Status]]
+def _parse_status_map(rows: list[FormResult]) -> dict[str, Status]
 ```
 
-Return the status map from a table, or None when a row is invalid.
-
-A row with a blank file status name is ignored. A non-blank file
-status name needs a valid internal status. A file status name that
-repeats (case-insensitively) makes the table invalid.
+Return the status map of the matrix rows with a file status name.
 
 <a id="backlogops.wizard_helpers._merge_status_defaults"></a>
 
@@ -19466,17 +19822,6 @@ def _merge_status_defaults(default_map: Optional[dict[str, Status]],
 ```
 
 Return defaults updated with user-entered status map rows.
-
-<a id="backlogops.wizard_helpers._status_map_cells"></a>
-
-#### \_status\_map\_cells
-
-```python
-def _status_map_cells(
-        default_map: Optional[dict[str, Status]]) -> list[list[TableCell]]
-```
-
-Return seed rows for a status-name mapping table.
 
 <a id="backlogops.wizard_helpers._read_status_map"></a>
 
@@ -19490,13 +19835,12 @@ def _read_status_map(
         seed: Optional[dict[str, Status]] = None) -> dict[str, Status]
 ```
 
-Ask the input status-name map as one variable-row table.
+Ask the input status-name map as one list matrix.
 
-Each row maps an extra file status name to an internal status. The
-table starts from the seed map, or from ``default_map`` when no seed
-is given, and is empty when neither is given. It may be left empty for
-no extra names. An invalid table is re-asked with the user's own rows
-kept.
+Each row maps an extra file status name, compared ignoring case, to
+an internal status. The matrix starts from the seed map, or from
+``default_map`` when no seed is given, and is empty when neither is
+given. It may be left empty for no extra names.
 
 <a id="backlogops.wizard_helpers._JIRA_KINDS"></a>
 
@@ -19542,6 +19886,27 @@ def _jira_field_rows(field: str,
 ```
 
 Return the row or rows that map one internal field.
+
+<a id="backlogops.wizard_helpers._kind_cell"></a>
+
+#### \_kind\_cell
+
+```python
+def _kind_cell(kind: Optional[str]) -> TableCell
+```
+
+Return the attribute kind cell, a choice that may be left blank.
+
+<a id="backlogops.wizard_helpers._jira_cells_from_table"></a>
+
+#### \_jira\_cells\_from\_table
+
+```python
+def _jira_cells_from_table(
+        table: list[list[Optional[str]]]) -> list[list[TableCell]]
+```
+
+Return the user's Jira column-map rows as seed cells for a re-ask.
 
 <a id="backlogops.wizard_helpers._jira_map_cells"></a>
 

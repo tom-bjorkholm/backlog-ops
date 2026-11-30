@@ -10,11 +10,20 @@ from pathlib import Path
 from typing import Optional
 import pytest
 from test_backlogops.shared_test_data import overallocated_teams
+from test_backlogops.wizard_test_helpers import COMPANY, GUI_MAPS_KEEP, \
+    JIRA_SKIP, LEVELS_KEEP, NO_PERSONS, POINTS_SKIP, REMAINING_OFF, \
+    STATUS_KEEP
 from backlogops import (
     AvailableTeams, BacklogOpsConfig, NoTextIO, Person,
     read_backlog_ops_config, write_backlog_ops_config)
 from backlogops_cli.list import command_modules
 from backlogops_cli import config_wizard
+
+
+_ALL_DEFAULTS = (REMAINING_OFF + COMPANY + NO_PERSONS + ['', '', '']
+                 + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP
+                 + JIRA_SKIP)
+"""Answers keeping every default of the console configuration wizard."""
 
 
 def _make_cfg(person: str) -> BacklogOpsConfig:
@@ -81,7 +90,7 @@ def test_input_flag() -> None:
 def test_no_textual_writes(tmp_path: Path,
                            monkeypatch: pytest.MonkeyPatch) -> None:
     """Test the forced console interface writes a configuration file."""
-    answers = [''] * 24
+    answers = _ALL_DEFAULTS
     monkeypatch.setattr('sys.stdin', io.StringIO('\n'.join(answers) + '\n'))
     assert config_wizard.main(
         ['-o', str(tmp_path / 'teams'), '--no-textual']) == 0
@@ -91,7 +100,7 @@ def test_no_textual_writes(tmp_path: Path,
 def test_main_writes_file(tmp_path: Path,
                           monkeypatch: pytest.MonkeyPatch) -> None:
     """Test the command adds the .cfg extension and writes a readable file."""
-    answers = [''] * 24
+    answers = _ALL_DEFAULTS
     monkeypatch.setattr('sys.stdin', io.StringIO('\n'.join(answers) + '\n'))
     assert config_wizard.main(['-o', str(tmp_path / 'teams')]) == 0
     written = tmp_path / 'teams.cfg'
@@ -116,7 +125,7 @@ def test_overwrite_force(tmp_path: Path,
     """Test the force flag overwrites the existing config without asking."""
     target = tmp_path / 'teams.cfg'
     target.write_text('OLD', encoding='utf-8')
-    answers = [''] * 24
+    answers = _ALL_DEFAULTS
     monkeypatch.setattr('sys.stdin', io.StringIO('\n'.join(answers) + '\n'))
     assert config_wizard.main(['-o', str(tmp_path / 'teams'),
                                '--no-textual', '-f']) == 0

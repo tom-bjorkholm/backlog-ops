@@ -20,6 +20,7 @@ from wizard_ui_bridge import AnswerDateField, AnswerField, \
     AskChoiceField, AskDateField, AskFloatField, AskIntField, AskPathField, \
     AskTextField, AskYesNoField, PrefillValueType, WizardPathKind, \
     WizardUiBridgeConsole
+from wizard_ui_bridge.form_helpers import answer_of
 import backlogops.wizard_forms as wf
 from backlogops.wizard_forms import FormField, FormResult, _no_rule, \
     _seed_field, _validate
@@ -389,3 +390,53 @@ def test_int_seed_no_min() -> None:
     result = wf.run_form(_console(['']), 'Form', [field],
                          seed=FormResult({'i': 5}))
     assert result.whole('i') == 2
+
+
+@pytest.mark.parametrize('field, value, ok', [
+    (wf.int_field('i', 'Level'), 3, True),
+    (wf.int_field('i', 'Level'), None, False),
+    (wf.number_field('n', 'Points'), 2.0, True),
+    (wf.number_field('n', 'Points'), None, False)])
+def test_no_default_required(field: FormField,
+                             value: Optional[PrefillValueType],
+                             ok: bool) -> None:
+    """Test an integer or decimal field without a default must be filled.
+
+    The field is nullable, so an empty answer reaches the field's own
+    check, which rejects it.
+    """
+    assert isinstance(field.ask, (AskIntField, AskFloatField))
+    assert field.ask.nullable is True
+    assert field.ask.default is None
+    assert (field.error(answer_of(field.ask, value)) is None) is ok
+
+
+def test_default_not_nullable() -> None:
+    """Test an integer field with a default is not nullable."""
+    ask = wf.int_field('i', 'Count', default=1).ask
+    assert isinstance(ask, AskIntField)
+    assert ask.nullable is False
+
+
+@pytest.mark.parametrize('value, ok', [('12', True), ('x', False),
+                                       ('', False), (None, False)])
+def test_checked_text_field(value: Optional[str], ok: bool) -> None:
+    """Test a checked text field needs a text that passes its check.
+
+    The answer is the text itself, so it can start the field again.
+    """
+    field = wf.checked_text_field('t', 'Digits', str.isdigit, 'Use digits.')
+    error = field.error(answer_of(field.ask, value))
+    assert error == (None if ok else 'Use digits.')
+    assert field.value(answer_of(field.ask, value)) == value
+
+
+@pytest.mark.parametrize('value', ['a', None])
+def test_opt_choice_field(value: Optional[str]) -> None:
+    """Test an optional choice field may be left without a choice."""
+    field = wf.opt_choice_field('c', 'Pick', ['a', 'b'])
+    assert isinstance(field.ask, AskChoiceField)
+    assert field.ask.nullable is True
+    answer = answer_of(field.ask, value)
+    assert field.error(answer) is None
+    assert field.value(answer) == value

@@ -34,10 +34,10 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Callable, Optional, Sequence
-from wizard_ui_bridge import AnswerField, AskChoiceField, AskDateField, \
-    AskField, AskFloatField, AskIntField, AskPathField, AskTextField, \
-    AskYesNoField, PartFormValidationResult, PathAskOptions, PrefillValues, \
-    PrefillValueType, WizardPathKind, WizardUiBridge
+from wizard_ui_bridge import AnswerCell, AnswerField, AskChoiceField, \
+    AskDateField, AskField, AskFloatField, AskIntField, AskPathField, \
+    AskTextField, AskYesNoField, PartFormValidationResult, PathAskOptions, \
+    PrefillValues, PrefillValueType, WizardPathKind, WizardUiBridge
 from backlogops.io_config import PRESET_NAME_RE
 
 _REQUIRED = 'Please enter a value.'
@@ -52,6 +52,12 @@ _INVALID_FORM = 'Please correct the highlighted fields.'
 class FormField:
     """One form field: what to ask, how to validate and how to parse it.
 
+    A field also serves as a column of a list matrix (see
+    :mod:`backlogops.wizard_matrix`): every Ask*Field is also the matching
+    Ask*Cell, so the ask is shown in each item row and its short question
+    is the column header. The error and value functions therefore take
+    the answer to a cell, which the answer to a field also is.
+
     Attributes:
         key: The name the wizard uses to read this field's answer.
         ask: The question the bridge shows for the field.
@@ -61,8 +67,8 @@ class FormField:
 
     key: str
     ask: AskField
-    error: Callable[[AnswerField], Optional[str]]
-    value: Callable[[AnswerField], object]
+    error: Callable[[AnswerCell], Optional[str]]
+    value: Callable[[AnswerCell], object]
 
 
 class FormResult:
@@ -237,7 +243,7 @@ def run_form(bridge: WizardUiBridge, question: str,
 
 
 def _values_of(fields: Sequence[FormField],
-               answers: Sequence[AnswerField]) -> dict[str, object]:
+               answers: Sequence[AnswerCell]) -> dict[str, object]:
     """Return the typed value of every field, keyed by field key."""
     return {field.key: field.value(answer)
             for field, answer in zip(fields, answers)}
@@ -311,14 +317,14 @@ def _message(errors: dict[int, str], rule_message: Optional[str],
     return ''
 
 
-def _answer_text(answer: AnswerField) -> Optional[str]:
+def _answer_text(answer: AnswerCell) -> Optional[str]:
     """Return the string an answer holds, or None when it holds none."""
     value = answer.value
     assert value is None or isinstance(value, str)
     return value
 
 
-def _answer_path(answer: AnswerField) -> Optional[Path]:
+def _answer_path(answer: AnswerCell) -> Optional[Path]:
     """Return the Path an answer holds, or None when it holds none."""
     value = answer.value
     assert value is None or isinstance(value, Path)
@@ -339,7 +345,7 @@ def text_field(key: str, question: str, *,
     """Return a required free-text field."""
     ask = AskTextField(question, help_text, nullable=True)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject an empty required text answer."""
         return None if _answer_text(answer) else _REQUIRED
     return FormField(key, ask, error, _answer_text)
@@ -364,7 +370,7 @@ def path_field(key: str, question: str, *, kind: WizardPathKind,
     options = PathAskOptions(kind=kind, nullable=True)
     ask = AskPathField(question, help_text, path_options=options)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject an empty required path answer."""
         return None if _answer_path(answer) else _REQUIRED
     return FormField(key, ask, error, _answer_path)
@@ -375,7 +381,7 @@ def secret_field(key: str, question: str, *,
     """Return a required masked field, such as a pass phrase."""
     ask = AskTextField(question, help_text, nullable=True, sensitive=True)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject an empty pass phrase."""
         return None if _answer_text(answer) else _PHRASE_ERROR
     return FormField(key, ask, error, _answer_text)
@@ -386,7 +392,7 @@ def name_field(key: str, question: str, used: set[str], *,
     """Return a field for a unique letters-and-digits name."""
     ask = AskTextField(question, help_text, nullable=True)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject a badly formed or already used name."""
         return name_error(_answer_text(answer), used)
     return FormField(key, ask, error, _answer_text)
@@ -403,7 +409,7 @@ def unique_name_field(key: str, question: str, taken: set[str], *,
     """
     ask = AskTextField(question, help_text, nullable=True)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject an empty name or one already used, case-insensitively."""
         text = _answer_text(answer)
         if not text:
@@ -421,7 +427,7 @@ def choice_field(key: str, question: str, choices: Sequence[str], *,
     ask = AskChoiceField(question, help_text, choices=list(choices),
                          default=default)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject a choice field with nothing chosen."""
         return None if _answer_text(answer) else _CHOICE_ERROR
     return FormField(key, ask, error, _answer_text)
@@ -434,26 +440,72 @@ def yes_no_field(key: str, question: str, default: bool, *,
     return FormField(key, ask, _no_error, _flag_value)
 
 
-def int_field(key: str, question: str, *, default: int,
+def int_field(key: str, question: str, *, default: Optional[int] = None,
               minimum: Optional[int] = None,
               maximum: Optional[int] = None) -> FormField:
-    """Return an integer field pre-filled with its default."""
-    ask = AskIntField(question, None, default=default, min_value=minimum,
-                      max_value=maximum)
-    return FormField(key, ask, _no_error, _int_value)
+    """Return an integer field, pre-filled with its default if it has one.
+
+    A field with no default must be filled in, such as the level number
+    of a row the user adds to a list matrix.
+    """
+    ask = AskIntField(question, None, nullable=default is None,
+                      default=default, min_value=minimum, max_value=maximum)
+    return FormField(key, ask, _required_error(default), _int_value)
 
 
-def number_field(key: str, question: str, *, default: float,
+def number_field(key: str, question: str, *, default: Optional[float] = None,
                  minimum: Optional[float] = None,
                  maximum: Optional[float] = None) -> FormField:
-    """Return a decimal field pre-filled with its default.
+    """Return a decimal field, pre-filled with its default if it has one.
 
     The field itself checks that the answer is a number within the
-    inclusive bounds and returns the default for a blank answer.
+    inclusive bounds and returns the default for a blank answer. A field
+    with no default must be filled in.
     """
-    ask = AskFloatField(question, None, default=default, min_value=minimum,
-                        max_value=maximum)
-    return FormField(key, ask, _no_error, _float_value)
+    ask = AskFloatField(question, None, nullable=default is None,
+                        default=default, min_value=minimum, max_value=maximum)
+    return FormField(key, ask, _required_error(default), _float_value)
+
+
+def _required_error(default: Optional[object]
+                    ) -> Callable[[AnswerCell], Optional[str]]:
+    """Return the error check of a field that has the given default.
+
+    A field with a default always has a value, so it needs no check of
+    its own; a field without one rejects an empty answer.
+    """
+    return _no_error if default is not None else _empty_error
+
+
+def _empty_error(answer: AnswerCell) -> Optional[str]:
+    """Reject an empty answer."""
+    return _REQUIRED if answer.value is None else None
+
+
+def checked_text_field(key: str, question: str, valid: Callable[[str], bool],
+                       error: str, *,
+                       help_text: Optional[str] = None) -> FormField:
+    """Return a required text field whose text must pass a check.
+
+    The answer is the text itself, so it can be offered again as the
+    start value of the field; the caller converts it once it is valid,
+    such as a remaining time written as hours, minutes and seconds.
+    """
+    ask = AskTextField(question, help_text, nullable=True)
+
+    def check(answer: AnswerCell) -> Optional[str]:
+        """Reject an empty text or one that fails the check."""
+        text = _answer_text(answer)
+        return None if text and valid(text) else error
+    return FormField(key, ask, check, _answer_text)
+
+
+def opt_choice_field(key: str, question: str, choices: Sequence[str], *,
+                     help_text: Optional[str] = None) -> FormField:
+    """Return a single-choice field that may be left without a choice."""
+    ask = AskChoiceField(question, help_text, choices=list(choices),
+                         nullable=True)
+    return FormField(key, ask, _no_error, _answer_text)
 
 
 def date_field(key: str, question: str, *,
@@ -461,7 +513,7 @@ def date_field(key: str, question: str, *,
     """Return a required date field, shown with a calendar picker."""
     ask = AskDateField(question, help_text, nullable=True)
 
-    def error(answer: AnswerField) -> Optional[str]:
+    def error(answer: AnswerCell) -> Optional[str]:
         """Reject a missing required date."""
         return None if _answer_date(answer) is not None else _DATE_ERROR
     return FormField(key, ask, error, _answer_date)
@@ -474,19 +526,19 @@ def opt_date_field(key: str, question: str, *,
     return FormField(key, ask, _no_error, _answer_date)
 
 
-def _no_error(_answer: AnswerField) -> Optional[str]:
+def _no_error(_answer: AnswerCell) -> Optional[str]:
     """Report no own error for a field that validates itself."""
     return None
 
 
-def _flag_value(answer: AnswerField) -> object:
+def _flag_value(answer: AnswerCell) -> object:
     """Return the boolean an answer holds."""
     value = answer.value
     assert isinstance(value, bool)
     return value
 
 
-def _int_value(answer: AnswerField) -> object:
+def _int_value(answer: AnswerCell) -> object:
     """Return the integer an answer holds, or None when not yet valid.
 
     A graphical or textual bridge runs the validator after every change,
@@ -498,14 +550,14 @@ def _int_value(answer: AnswerField) -> object:
     return value
 
 
-def _float_value(answer: AnswerField) -> object:
+def _float_value(answer: AnswerCell) -> object:
     """Return the decimal an answer holds, or None when not yet valid."""
     value = answer.value
     assert value is None or isinstance(value, float)
     return value
 
 
-def _answer_date(answer: AnswerField) -> Optional[date]:
+def _answer_date(answer: AnswerCell) -> Optional[date]:
     """Return the date an answer holds, or None when it is blank."""
     value = answer.value
     assert value is None or isinstance(value, date)

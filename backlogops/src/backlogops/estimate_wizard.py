@@ -5,9 +5,9 @@ A backlog item nobody has estimated can be given a best guess by level,
 in story points and, where remaining time estimates are also used, in
 remaining time. Both guesses are asked the same way: one form says
 whether to guess at all and whether to fill in the levels between and
-beyond the ones given, and one variable-row table then gives a value to
-each level. :func:`_read_guess` asks that table for either kind, told
-how by a :class:`_GuessKind`.
+beyond the ones given, and one list matrix then gives a value to each
+level, a level per row. :func:`_read_guess` asks that matrix for either
+kind, told how by a :class:`_GuessKind`.
 
 Remaining time also needs a focus factor: the configuration has a
 default one, and each team may have one of its own, which is asked only
@@ -22,83 +22,58 @@ from datetime import timedelta
 from functools import partial
 from typing import Callable, Optional, TextIO
 from config_as_json import Config
-from wizard_ui_bridge import TableCell, TableColumn, WizardUiBridge
+from wizard_ui_bridge import WizardUiBridge
 from backlogops.default_story_points import DefaultStoryPointLevel, \
     DefaultStoryPoints
 from backlogops.duration_text import format_duration, parse_duration
 from backlogops.remaining_time_config import DefaultRemainingTimeLevel, \
     RemainingTimeConfig
 from backlogops.team import FOCUS_FACTOR_RANGE
-from backlogops.wizard_forms import FormField, FormResult, number_field, \
-    yes_no_field
-from backlogops.wizard_helpers import _MAX_LEVELS, _cells_from_table, \
-    _parse_level_int
+from backlogops.no_text_io import NoTextIO
+from backlogops.wizard_forms import FormField, FormResult, \
+    checked_text_field, int_field, number_field, yes_no_field
+from backlogops.wizard_helpers import _MAX_LEVELS
+from backlogops.wizard_matrix import ListMatrix, run_matrix
 from backlogops.wizard_navigator import _Navigator
 
 
 @dataclass(frozen=True)
 class _GuessKind[V, D: Config]:
-    """How one kind of guess by level is asked as a table.
+    """How one kind of guess by level is asked as a list matrix.
 
     Attributes:
-        header: The header of the value column.
-        instruction: The text shown above the table.
-        value_error: The feedback on a value cell that cannot be read.
-        row_error: The re-ask reason when a row cannot be read.
-        parse: Returns the value a cell says, or None when it says none.
-        rows: Returns the level and value text of each level of a guess.
+        instruction: The text shown above the matrix.
+        column: The value column beside the level column, keyed 'value'.
+        rows: Returns the level and value cell of each level of a guess.
+        value: Returns the value of a matrix row whose cells are valid.
         build: Returns the guess of the given levels and values, with the
             interpolate and extrapolate settings.
     """
 
-    header: str
     instruction: str
-    value_error: str
-    row_error: str
-    parse: Callable[[Optional[str]], Optional[V]]
-    rows: Callable[[D], list[tuple[int, str]]]
+    column: FormField
+    rows: Callable[[D], list[tuple[int, object]]]
+    value: Callable[[FormResult], V]
     build: Callable[[list[tuple[int, V]], bool, bool], D]
 
 
-def _guess_check[V, D: Config](kind: _GuessKind[V, D],
-                               table: list[list[Optional[str]]],
-                               position: tuple[int, int]) -> tuple[bool, str]:
-    """Give early feedback that a level or value cell is valid."""
-    row, col = position
-    if col == 0:
-        ok = _parse_level_int(table[row][0]) is not None
-        return (ok, '' if ok else 'Enter the level as a whole number.')
-    ok = kind.parse(table[row][1]) is not None
-    return (ok, '' if ok else kind.value_error)
+def _guess_from[V, D: Config](kind: _GuessKind[V, D], interpolate: bool,
+                              extrapolate: bool, rows: list[FormResult]) -> D:
+    """Return the guess of the matrix rows, whose cells are all valid."""
+    pairs = [(row.whole('level'), kind.value(row)) for row in rows]
+    return kind.build(pairs, interpolate, extrapolate)
 
 
-def _guess_cells[V, D: Config](kind: _GuessKind[V, D], seed: Optional[D],
-                               rows: int) -> list[list[TableCell]]:
-    """Return the table rows filled from a seed, or ``rows`` empty ones."""
-    given = kind.rows(seed) if seed is not None else []
-    if not given:
-        return [[TableCell(value=''), TableCell(value='')]
-                for _ in range(rows)]
-    return [[TableCell(value=str(level)), TableCell(value=text)]
-            for level, text in given]
+def _guess_rule[V, D: Config](kind: _GuessKind[V, D], interpolate: bool,
+                              extrapolate: bool,
+                              rows: list[FormResult]) -> Optional[str]:
+    """Return why the guess of the matrix rows is refused, or None.
 
-
-def _parse_guess[V, D: Config](kind: _GuessKind[V, D],
-                               table: list[list[Optional[str]]]
-                               ) -> Optional[list[tuple[int, V]]]:
-    """Return the level and value of every row, or None on a bad cell.
-
-    The values are only read here; whether they make sense together is
-    left to the validation of the configuration class itself.
+    The rule runs after every change, so the error report of the check
+    is discarded; its message is shown in the matrix instead.
     """
-    pairs: list[tuple[int, V]] = []
-    for row in table:
-        number = _parse_level_int(row[0])
-        value = kind.parse(row[1])
-        if number is None or value is None:
-            return None
-        pairs.append((number, value))
-    return pairs
+    guess = _guess_from(kind, interpolate, extrapolate, rows)
+    return _guess_problem(guess, NoTextIO())
 
 
 def _guess_problem(guess: Config, error_file: TextIO) -> Optional[str]:
@@ -118,47 +93,36 @@ def _guess_problem(guess: Config, error_file: TextIO) -> Optional[str]:
 def _read_guess[V, D: Config](ui: WizardUiBridge, kind: _GuessKind[V, D],
                               interpolate: bool, extrapolate: bool,
                               seed: Optional[D] = None) -> D:
-    """Ask a guess by level as one variable-row table question.
+    """Ask a guess by level as one list matrix, a level per row.
 
     Two rows are asked for when a level between or beyond the given ones
     is to be guessed, because a growth factor is worked out from two
-    levels. Each cell is checked as it is entered, and the whole table is
-    then checked by validating the configuration it builds.
+    levels. Each cell is checked as it is entered, and the whole matrix
+    by validating the configuration it builds. The returned guess is
+    validated too, which the rule has already accepted, since validating
+    also sorts its levels and builds its lookup.
     """
-    columns = [TableColumn(header='Level'), TableColumn(header=kind.header)]
     least = 2 if interpolate or extrapolate else 1
-    cells = _guess_cells(kind, seed, least)
-    reason: Optional[str] = None
-    while True:
-        table = ui.ask_table(columns, cells, kind.instruction,
-                             re_ask_reason=reason,
-                             partial_check=partial(_guess_check, kind),
-                             min_rows=least, max_rows=_MAX_LEVELS)
-        pairs = _parse_guess(kind, table)
-        if pairs is not None:
-            guess = kind.build(pairs, interpolate, extrapolate)
-            reason = _guess_problem(guess, ui.error_file())
-            if reason is None:
-                return guess
-        else:
-            reason = kind.row_error
-        cells = _cells_from_table(table)
+    matrix = ListMatrix(kind.instruction, [int_field('level', 'Level'),
+                                           kind.column],
+                        least, _MAX_LEVELS,
+                        partial(_guess_rule, kind, interpolate, extrapolate))
+    given = kind.rows(seed) if seed is not None else []
+    rows = run_matrix(ui, matrix, [FormResult({'level': level, 'value': value})
+                                   for level, value in given])
+    guess = _guess_from(kind, interpolate, extrapolate, rows)
+    guess.validate(ui.error_file())
+    return guess
 
 
-def _parse_points(text: Optional[str]) -> Optional[float]:
-    """Return ``text`` as story points, or None when it is no number."""
-    if text is None:
-        return None
-    try:
-        return float(text.strip())
-    except ValueError:
-        return None
+def _points_rows(points: DefaultStoryPoints) -> list[tuple[int, object]]:
+    """Return the level and story points of each given level."""
+    return [(level.level, level.story_points) for level in points.levels]
 
 
-def _points_rows(points: DefaultStoryPoints) -> list[tuple[int, str]]:
-    """Return the level and story points text of each given level."""
-    return [(level.level, f'{level.story_points:g}')
-            for level in points.levels]
+def _points_value(row: FormResult) -> float:
+    """Return the story points of a matrix row."""
+    return row.number('value')
 
 
 def _points_level(number: int, points: float) -> DefaultStoryPointLevel:
@@ -180,31 +144,35 @@ def _points_guess(pairs: list[tuple[int, float]], interpolate: bool,
 
 
 _POINTS_KIND = _GuessKind(
-    header='Story points',
     instruction='Story points to work a backlog item of each level with, '
                 'while the item has no story points of its own and has no '
                 'children (a level you leave out is guessed from these '
                 'when you asked for that):',
-    value_error='Enter the story points as a number.',
-    row_error='Enter a whole-number level and its story points as a number '
-              'in every row.',
-    parse=_parse_points, rows=_points_rows, build=_points_guess)
-"""How the default story points table is asked."""
+    column=number_field('value', 'Story points', minimum=0.0),
+    rows=_points_rows, value=_points_value, build=_points_guess)
+"""How the default story points matrix is asked."""
 
 
 def _read_def_points(ui: WizardUiBridge, interpolate: bool, extrapolate: bool,
                      seed: Optional[DefaultStoryPoints] = None
                      ) -> DefaultStoryPoints:
-    """Ask the default story points as one variable-row table question."""
+    """Ask the default story points as one list matrix, a level per row."""
     return _read_guess(ui, _POINTS_KIND, interpolate, extrapolate, seed)
 
 
-def _parse_time(text: Optional[str]) -> Optional[timedelta]:
-    """Return ``text`` as a remaining time, or None when it is none."""
-    return None if text is None else parse_duration(text)
+def _is_duration(text: str) -> bool:
+    """Return whether ``text`` is a remaining time."""
+    return parse_duration(text) is not None
 
 
-def _time_rows(config: RemainingTimeConfig) -> list[tuple[int, str]]:
+def _time_value(row: FormResult) -> timedelta:
+    """Return the remaining time of a matrix row, whose text is valid."""
+    time = parse_duration(row.text('value'))
+    assert time is not None
+    return time
+
+
+def _time_rows(config: RemainingTimeConfig) -> list[tuple[int, object]]:
     """Return the level and remaining time text of each given level."""
     return [(level.level, format_duration(level.remaining_time))
             for level in config.levels]
@@ -231,9 +199,16 @@ def _time_guess(focus: float, pairs: list[tuple[int, timedelta]],
 
 
 def _time_kind(focus: float) -> _GuessKind[timedelta, RemainingTimeConfig]:
-    """Return how the default remaining time table is asked."""
+    """Return how the default remaining time matrix is asked.
+
+    The remaining time is a text cell read as hours, minutes and seconds
+    (see :mod:`backlogops.duration_text`), the way a remaining time is
+    written everywhere else, rather than a duration cell of the bridge.
+    """
+    column = checked_text_field(
+        'value', 'Remaining time', _is_duration,
+        'Enter the remaining time as hours:minutes:seconds.')
     return _GuessKind(
-        header='Remaining time',
         instruction='Remaining time (hours:minutes:seconds of focused work '
                     'of one person, optionally after whole weeks and days '
                     'of 24 hours, such as 1d 2:30:00) to work a backlog '
@@ -241,10 +216,8 @@ def _time_kind(focus: float) -> _GuessKind[timedelta, RemainingTimeConfig]:
                     'remaining time of its own and has no children (a '
                     'level you leave out is guessed from these when you '
                     'asked for that):',
-        value_error='Enter the remaining time as hours:minutes:seconds.',
-        row_error='Enter a whole-number level and its remaining time as '
-                  'hours:minutes:seconds in every row.',
-        parse=_parse_time, rows=_time_rows, build=partial(_time_guess, focus))
+        column=column, rows=_time_rows, value=_time_value,
+        build=partial(_time_guess, focus))
 
 
 def _guess_fields(unit: str) -> list[FormField]:
@@ -289,8 +262,8 @@ def _build_def_points(nav: _Navigator, default: Optional[DefaultStoryPoints]
 
     Whether to guess at all, and whether to fill in the levels between
     and beyond the ones given, are asked on one form; the levels
-    themselves are then one table, which is only asked for when there is
-    a guess to make.
+    themselves are then one list matrix, which is only asked for when
+    there is a guess to make.
     """
     seed = None if default is None else FormResult(_guess_seed(
         bool(default.levels), default.interpolate, default.extrapolate))
@@ -359,8 +332,8 @@ def _build_remaining(nav: _Navigator, default: Optional[RemainingTimeConfig]
     Whether to use remaining time, the default focus factor, whether to
     guess at all, and whether to fill in the levels between and beyond
     the ones given, are asked on one form. When remaining time is not
-    used, nothing more is asked. The levels are then one table, which is
-    only asked for when there is a guess to make.
+    used, nothing more is asked. The levels are then one list matrix,
+    which is only asked for when there is a guess to make.
     """
     values = nav.ask_form(_REMAINING_QUESTION, _remaining_fields(),
                           _remaining_rule, seed=_remaining_seed(default))

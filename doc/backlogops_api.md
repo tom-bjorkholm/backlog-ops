@@ -399,6 +399,12 @@
   * [apply\_jira\_keys](#backlogops.jira_write.apply_jira_keys)
   * [jira\_custom\_fields](#backlogops.jira_write.jira_custom_fields)
   * [jira\_editable\_fields](#backlogops.jira_write.jira_editable_fields)
+* [backlogops.wizard\_matrix](#backlogops.wizard_matrix)
+  * [ListMatrix](#backlogops.wizard_matrix.ListMatrix)
+  * [run\_matrix](#backlogops.wizard_matrix.run_matrix)
+  * [each\_row](#backlogops.wizard_matrix.each_row)
+  * [unique\_rule](#backlogops.wizard_matrix.unique_rule)
+  * [all\_rules](#backlogops.wizard_matrix.all_rules)
 * [backlogops.jira\_update\_releases](#backlogops.jira_update_releases)
   * [UpdatedReleasesInJira](#backlogops.jira_update_releases.UpdatedReleasesInJira)
   * [update\_releases\_in\_jira](#backlogops.jira_update_releases.update_releases_in_jira)
@@ -433,6 +439,8 @@
   * [yes\_no\_field](#backlogops.wizard_forms.yes_no_field)
   * [int\_field](#backlogops.wizard_forms.int_field)
   * [number\_field](#backlogops.wizard_forms.number_field)
+  * [checked\_text\_field](#backlogops.wizard_forms.checked_text_field)
+  * [opt\_choice\_field](#backlogops.wizard_forms.opt_choice_field)
   * [date\_field](#backlogops.wizard_forms.date_field)
   * [opt\_date\_field](#backlogops.wizard_forms.opt_date_field)
 * [backlogops.backlog\_ops\_wizard](#backlogops.backlog_ops_wizard)
@@ -8859,6 +8867,109 @@ A field missing from the returned list is not on the issue's edit
 screen for its issue type, so it cannot be set through the issue edit
 REST endpoint. This explains why a mapped field is skipped on write.
 
+<a id="backlogops.wizard_matrix"></a>
+
+# backlogops.wizard\_matrix
+
+Ask a list of items as one matrix form: a header row, one row per item.
+
+A list matrix asks a variable number of similar items, such as the holiday
+periods of the company or the members of a team, on a single screen through
+the ``ask_matrix_form`` method of a ``WizardUiBridge``. The user sees every
+item at once and appends or deletes the last row, instead of first saying
+how many items there are.
+
+Each column is a :class:`~backlogops.wizard_forms.FormField`: its short
+question is the column header, its ask is the cell shown in every item row,
+and its error and value functions check and read the answer to that cell.
+Each item row is read back as a :class:`~backlogops.wizard_forms.FormResult`
+keyed by column key, so a matrix row is read with the same strict getters
+as a form. A rule checks what spans cells, such as an end date before its
+start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
+:func:`all_rules` build the common rules.
+
+The rows can only grow or shrink at the end, so the position of a row never
+changes while the matrix is asked. A seed row whose choice is no longer
+offered, such as a member whose person was removed, is left out.
+
+<a id="backlogops.wizard_matrix.ListMatrix"></a>
+
+## ListMatrix Objects
+
+```python
+@dataclass(frozen=True)
+class ListMatrix()
+```
+
+A list matrix: its question, columns, row limits and rule.
+
+**Attributes**:
+
+- `question` - The instruction shown above the matrix.
+- `columns` - One form field per column, in left-to-right order.
+- `min_rows` - The fewest item rows the user may leave.
+- `max_rows` - The most item rows the user may have.
+- `rule` - Returns a problem spanning the cells of the rows, or None.
+  It is only called when every cell is valid on its own, so it
+  may read the rows with the strict getters.
+
+<a id="backlogops.wizard_matrix.run_matrix"></a>
+
+#### run\_matrix
+
+```python
+def run_matrix(
+    bridge: WizardUiBridge,
+    matrix: ListMatrix,
+    seed: Sequence[FormResult] = ()) -> list[FormResult]
+```
+
+Ask a list matrix and return its validated item rows.
+
+The matrix starts with one row per seed row, each cell on its seed
+value, and at least ``min_rows`` rows. A bridge that validates on
+submit returns only valid answers; a plain console bridge may return
+an invalid matrix, which is asked again with the problem shown and
+the user's own answers kept.
+
+<a id="backlogops.wizard_matrix.each_row"></a>
+
+#### each\_row
+
+```python
+def each_row(
+    rule: Callable[[FormResult], Optional[str]]
+) -> Callable[[list[FormResult]], Optional[str]]
+```
+
+Return a matrix rule that checks every row, naming the first bad one.
+
+<a id="backlogops.wizard_matrix.unique_rule"></a>
+
+#### unique\_rule
+
+```python
+def unique_rule(key: str,
+                what: str) -> Callable[[list[FormResult]], Optional[str]]
+```
+
+Return a matrix rule rejecting a text in two rows, ignoring case.
+
+A blank text is not compared, so an optional column may be left blank
+in several rows.
+
+<a id="backlogops.wizard_matrix.all_rules"></a>
+
+#### all\_rules
+
+```python
+def all_rules(
+    *rules: Callable[[list[FormResult]], Optional[str]]
+) -> Callable[[list[FormResult]], Optional[str]]
+```
+
+Return a matrix rule giving the first problem of the given rules.
+
 <a id="backlogops.jira_update_releases"></a>
 
 # backlogops.jira\_update\_releases
@@ -9171,6 +9282,12 @@ class FormField()
 
 One form field: what to ask, how to validate and how to parse it.
 
+A field also serves as a column of a list matrix (see
+:mod:`backlogops.wizard_matrix`): every Ask*Field is also the matching
+Ask*Cell, so the ask is shown in each item row and its short question
+is the column header. The error and value functions therefore take
+the answer to a cell, which the answer to a field also is.
+
 **Attributes**:
 
 - `key` - The name the wizard uses to read this field's answer.
@@ -9456,12 +9573,15 @@ Return a yes/no field with the given default.
 def int_field(key: str,
               question: str,
               *,
-              default: int,
+              default: Optional[int] = None,
               minimum: Optional[int] = None,
               maximum: Optional[int] = None) -> FormField
 ```
 
-Return an integer field pre-filled with its default.
+Return an integer field, pre-filled with its default if it has one.
+
+A field with no default must be filled in, such as the level number
+of a row the user adds to a list matrix.
 
 <a id="backlogops.wizard_forms.number_field"></a>
 
@@ -9471,15 +9591,49 @@ Return an integer field pre-filled with its default.
 def number_field(key: str,
                  question: str,
                  *,
-                 default: float,
+                 default: Optional[float] = None,
                  minimum: Optional[float] = None,
                  maximum: Optional[float] = None) -> FormField
 ```
 
-Return a decimal field pre-filled with its default.
+Return a decimal field, pre-filled with its default if it has one.
 
 The field itself checks that the answer is a number within the
-inclusive bounds and returns the default for a blank answer.
+inclusive bounds and returns the default for a blank answer. A field
+with no default must be filled in.
+
+<a id="backlogops.wizard_forms.checked_text_field"></a>
+
+#### checked\_text\_field
+
+```python
+def checked_text_field(key: str,
+                       question: str,
+                       valid: Callable[[str], bool],
+                       error: str,
+                       *,
+                       help_text: Optional[str] = None) -> FormField
+```
+
+Return a required text field whose text must pass a check.
+
+The answer is the text itself, so it can be offered again as the
+start value of the field; the caller converts it once it is valid,
+such as a remaining time written as hours, minutes and seconds.
+
+<a id="backlogops.wizard_forms.opt_choice_field"></a>
+
+#### opt\_choice\_field
+
+```python
+def opt_choice_field(key: str,
+                     question: str,
+                     choices: Sequence[str],
+                     *,
+                     help_text: Optional[str] = None) -> FormField
+```
+
+Return a single-choice field that may be left without a choice.
 
 <a id="backlogops.wizard_forms.date_field"></a>
 
@@ -9523,8 +9677,12 @@ display and the Jira integration. They drive any ``WizardUiBridge`` of
 ``wizard_ui_bridge``, so the same wizard logic runs on a console text
 interface, a Textual full-screen interface or a graphical user interface.
 
-Each repeated part is asked by first requesting a count and then collecting
-exactly that many items, so there are no open-ended "add another?" prompts.
+The repeated parts of the workforce (the company periods, the persons and
+their work-hour exceptions, and the members, full-time-equivalent
+exceptions and aliases of a team) are each asked as one list matrix, where
+the user sees every item and adds or deletes rows. The teams themselves are
+asked by first requesting a count and then collecting exactly that many
+teams, so there are no open-ended "add another?" prompts.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in

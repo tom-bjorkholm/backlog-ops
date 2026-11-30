@@ -385,7 +385,7 @@ succeeded. When something was refused the pop-up title is marked
 
 ## Test summary
 
-- Test result: 2990 passed, 1 deselected in 76s (0:01:16)
+- Test result: 3014 passed, 1 deselected in 74s (0:01:14)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

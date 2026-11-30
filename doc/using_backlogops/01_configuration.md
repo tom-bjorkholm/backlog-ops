@@ -565,25 +565,48 @@ Builds a complete backlog-ops file interactively: whether remaining time
 estimates are also used, the workforce, the company calendar, named presets, levels,
 the guess for unestimated items, the status map, how the GUI shows the data,
 and the Jira connections, column maps and presets. Related questions are
-grouped onto single forms — the company's weekly work hours together with its
-first holiday period, a team's velocity and sprint length (in working days), a
-work-hour exception's dates and hours, a team membership, and each Jira
-connection and preset — so in the GUI or textual interface you see them
-together and can fill them in any order before moving on. Dates are entered
-through a calendar picker in the GUI, and every additional company holiday
-period is a form whose heading lists the periods entered so far. On the Jira
-preset form, once you set the project key the default filter (the whole
-project in rank order) is offered in the filter field, so you can accept it
-or type your own; once you type your own it is left untouched. The default
-story points are asked as one form — whether to guess at all, and whether to
-fill in the levels between and beyond the ones you give — followed by a table
-of a level and its story points per row, which is skipped when you guess
-nothing.
+grouped onto single forms — the company's weekly work hours, a team's name,
+velocity and sprint length (in working days), and each Jira connection and
+preset — so in the GUI or textual interface you see them together and can
+fill them in any order before moving on. Dates are entered through a calendar
+picker in the GUI. On the Jira preset form, once you set the project key the
+default filter (the whole project in rank order) is offered in the filter
+field, so you can accept it or type your own; once you type your own it is
+left untouched.
+
+Each list of similar items is asked as one matrix, a row per item, where you
+see every item at once and add or delete rows instead of first saying how
+many there are:
+
+- the company's holiday, closure and special-work periods;
+- the persons, each with a box to tick when the person has vacations or other
+  work-hour exceptions — the exceptions of each ticked person then follow in
+  a matrix of their own;
+- a team's members, with the full-time equivalent each works in the team and,
+  if limited, the membership dates — at most one row per person;
+- the periods when a team's members work another full-time equivalent, all
+  members of the team in one matrix with a column naming the member;
+- a team's aliases;
+- the backlog item levels, the guesses by level for unestimated items and the
+  status maps (where a choice offers the internal statuses).
+
+Rows are only added or deleted at the end of a matrix. To remove an item in
+the middle, type the items after it over it and delete the last row; in a
+status map you can instead blank out the file status name, since a row
+without one is ignored. On a plain console, where the input may be
+redirected, a matrix is asked one cell at a time, row by row, followed by a
+menu to append a row, delete the last row or finish. A team's sum of
+full-time equivalents for its velocity is asked after its members and
+defaults to the sum of their full-time equivalents; it must be positive. The
+default story points are asked as one form — whether to guess at all, and
+whether to fill in the levels between and beyond the ones you give — followed
+by a matrix of a level and its story points per row, which is skipped when
+you guess nothing.
 
 The first form asks whether to also estimate in remaining time; story
 points stay in use either way. When you say no, nothing more is asked about
 remaining time. When you say yes, the same form asks the default focus
-factor and whether and how to guess, followed by a table of a level and its
+factor and whether and how to guess, followed by a matrix of a level and its
 remaining time per row; each team form then also asks whether the team has
 a focus factor of its own. How levels are shown and whether an empty column
 is left out are asked together on one form, both for an output preset and

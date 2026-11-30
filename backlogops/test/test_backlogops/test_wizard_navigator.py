@@ -21,6 +21,7 @@ from backlogops.person import Person
 from backlogops.team import Team
 from backlogops.work_hours import CompanyWorkHours, DEFAULT_WORK_WEEK
 from backlogops.wizard_navigator import _Navigator
+from .wizard_test_helpers import APPEND, DONE
 
 SCHED = [''] * 7
 """Blank answers that keep the seven default daily work hours."""
@@ -134,13 +135,14 @@ def test_decrease_forgets() -> None:
 
 
 def test_back_prefill_name() -> None:
-    """Test a re-asked person form is pre-filled with the earlier answers.
+    """Test a re-asked persons matrix is pre-filled with the earlier answers.
 
-    The user fills the person form, steps back to it from the team count,
-    and leaves the re-asked form blank, which keeps the pre-filled name
-    and exception count instead of re-entering them.
+    The user fills the persons matrix, steps back to it from the team
+    count, and leaves the re-asked matrix blank, which keeps the
+    pre-filled name and exception tick instead of re-entering them.
     """
-    teams = _run(SCHED + ['', '1', 'Ada', '0', ':b', '', '', '0'])
+    teams = _run(SCHED + DONE + [APPEND, 'Ada', ''] + DONE + [':b', '', '']
+                 + DONE + ['0'])
     assert sorted(teams.persons) == ['ada']
 
 

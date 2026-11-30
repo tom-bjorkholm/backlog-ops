@@ -22,9 +22,16 @@ from backlogops.backlog_ops_wizard import (
 from backlogops.io_preset_wizard import preset_wizard, _preset_direction
 from backlogops.levels import DEFAULT_LEVELS, LevelDisplay
 from .wizard_test_helpers import (
-    COMPANY, CONFIG_HEADS, CSV_OPTS, GUI_MAPS_KEEP, JIRA_SKIP, LEVELS_KEEP,
-    MAPS_KEEP, POINTS_SKIP, REMAINING_OFF, SCHED, STATUS_KEEP, bridge,
-    config_stdout, run_config, teams_stdout)
+    APPEND, COMPANY, CONFIG_HEADS, CSV_OPTS, DONE, GUI_MAPS_KEEP,
+    IN_STATUS_KEEP, JIRA_SKIP, LEVELS_KEEP, MAPS_KEEP, NO_PERSONS,
+    POINTS_SKIP, REMAINING_OFF, SCHED, STATUS_KEEP, bridge, config_stdout,
+    keep_matrix, run_config, teams_stdout)
+
+_OTHER_LEVELS = keep_matrix(len(DEFAULT_LEVELS) - 1, 3)
+"""Blank answers keeping the default levels after the first, then done."""
+
+_LATER_LEVELS = keep_matrix(len(DEFAULT_LEVELS) - 2, 3)
+"""Blank answers keeping the default levels after the second, then done."""
 
 
 def test_preset_direction() -> None:
@@ -44,10 +51,10 @@ def test_preset_wizard() -> None:
     default levels, accepts both GUI rename tables, and finally selects a
     name-only GUI level display.
     """
-    answers = (REMAINING_OFF + COMPANY + ['0', '0']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0']
                + ['1']
                + ['in name', 'in1'] + ['1'] + CSV_OPTS
-               + ['2', 'Type', ''] + [''] + STATUS_KEEP
+               + ['2', 'Type', ''] + [''] + IN_STATUS_KEEP
                + ['1']
                + ['out1'] + ['1'] + CSV_OPTS
                + MAPS_KEEP + ['numeric', '']
@@ -76,7 +83,7 @@ def test_output_rename_wizard() -> None:
     field ``note`` to ``Notes``, while the releases table is kept as-is.
     """
     edit_backlog = ['1', 'Id', '5', ':e', ':+', 'note', 'Notes', '']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0', '0']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0']
                + ['1']
                + ['out1'] + ['1'] + CSV_OPTS
                + edit_backlog + [''] + ['both', '']
@@ -96,7 +103,7 @@ def test_gui_rename_wizard() -> None:
     row 1 (key) is renamed to ``Id`` and row 9 (team) is erased to hide it.
     """
     edit_backlog = ['1', 'Id', '9', ':e', '']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0', '0', '0']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0', '0']
                + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
                + edit_backlog + [''] + ['both', ''] + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
@@ -107,8 +114,8 @@ def test_gui_rename_wizard() -> None:
 
 def test_levels_default() -> None:
     """Test accepting the pre-filled default levels stores None."""
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     assert config.levels is None
@@ -121,13 +128,13 @@ def test_levels_default() -> None:
 def test_levels_edited_stored() -> None:
     """Test editing a level name stores the levels and keeps the rest.
 
-    Row 1 of the pre-filled default table is edited to rename the level,
+    Row 1 of the pre-filled default matrix is edited to rename the level,
     keeping its number and aliases, so the stored levels differ from the
     defaults and are kept as a list.
     """
-    edit_first = ['1', '', 'Chore', '']
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + edit_first + ['']
+    edit_first = ['', 'Chore', ''] + _OTHER_LEVELS
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + edit_first
                + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     assert config.levels is not None
@@ -140,12 +147,13 @@ def test_levels_edited_stored() -> None:
 def test_levels_added() -> None:
     """Test a negative-numbered level can be added in the wizard.
 
-    A new row is appended and filled with a negative level number, a
-    name and a two-alias comma separated cell, then the table is
-    accepted.
+    The default rows are kept, a new row is appended and filled with a
+    negative level number, a name and a two-alias comma separated cell,
+    then the matrix is accepted.
     """
-    add_row = [':+', '-1', 'Spike', 'Research, Investigation']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0', '0', '0'] + add_row + ['']
+    add_row = (LEVELS_KEEP[:-1]
+               + [APPEND, '-1', 'Spike', 'Research, Investigation'] + DONE)
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0', '0'] + add_row
                + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     assert config.levels is not None
@@ -157,11 +165,13 @@ def test_levels_added() -> None:
 def test_levels_dup_number() -> None:
     """Test a repeated level number is reported and re-asked.
 
-    Row 2 is edited to reuse level number 0, which the whole-table check
-    rejects, then re-edited to a free number, so the table is accepted.
+    Row 2 is edited to reuse level number 0, which the whole-matrix check
+    rejects, so the matrix is asked again and row 2 is re-edited to a free
+    number, so the matrix is accepted. The problem is shown on stdout.
     """
-    fix = ['2', '0', '', '', '', '2', '7', '', '', '']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0', '0', '0'] + fix
+    fix = (['', '', '', '0', '', ''] + _LATER_LEVELS
+           + ['', '', '', '7', '', ''] + _LATER_LEVELS)
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0', '0'] + fix
                + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config, errors = run_config(answers)
     assert 'more than once' in errors
@@ -173,11 +183,12 @@ def test_levels_dup_number() -> None:
 def test_levels_dup_name() -> None:
     """Test a duplicate level name is reported and re-asked.
 
-    Row 1 is renamed to an existing level name, which the whole-table
-    check rejects, then renamed to a unique name, so it is accepted.
+    Row 1 is renamed to an existing level name, which the whole-matrix
+    check rejects, so the matrix is asked again and row 1 is renamed to a
+    unique name, so it is accepted. The problem is shown on stdout.
     """
-    fix = ['1', '', 'Story', '', '', '1', '', 'Chore', '', '']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0', '0', '0'] + fix
+    fix = ['', 'Story', ''] + _OTHER_LEVELS + ['', 'Chore', ''] + _OTHER_LEVELS
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0', '0'] + fix
                + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config, errors = run_config(answers)
     assert 'duplicates' in errors
@@ -186,8 +197,8 @@ def test_levels_dup_name() -> None:
 
 def test_def_points_skipped() -> None:
     """Test declining the guess leaves an empty default story points."""
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     points = config.default_story_points
@@ -197,15 +208,15 @@ def test_def_points_skipped() -> None:
 
 
 def test_def_points_table() -> None:
-    """Test the guess table stores two levels and fills in between them.
+    """Test the guess matrix stores two levels and fills in between them.
 
-    The two pre-filled rows are edited to level 1 with two story points
-    and level 3 with eight, and both filling-in questions are left at
-    yes, so level 2 is guessed as four.
+    The two empty rows are filled with level 1 with two story points and
+    level 3 with eight, and both filling-in questions are left at yes, so
+    level 2 is guessed as four.
     """
-    fill = ['y', '', '', '1', '1', '2', '2', '3', '8', '']
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + fill
+    fill = ['y', '', '', '1', '2', '3', '8', '']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + fill
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     points = config.default_story_points
@@ -217,9 +228,9 @@ def test_def_points_table() -> None:
 
 def test_def_points_one_row() -> None:
     """Test one level alone is accepted when nothing is filled in."""
-    one_row = ['y', 'n', 'n', '1', '2', '5', '']
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + one_row
+    one_row = ['y', 'n', 'n', '2', '5', '']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + one_row
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     points = config.default_story_points
@@ -229,15 +240,16 @@ def test_def_points_one_row() -> None:
 
 
 def test_def_points_dup_level() -> None:
-    """Test a level given twice is reported and the table is re-asked.
+    """Test a level given twice is reported and the matrix is re-asked.
 
     Both rows are filled with level 2, which the check of the whole
-    guess refuses, and the second row is then corrected.
+    guess refuses, and the second row is then corrected. The problem is
+    shown on stdout.
     """
-    dup = ['y', 'n', 'n', '1', '2', '5', ':+', '2', '9', '',
-           '2', '3', '9', '']
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + dup
+    dup = ['y', 'n', 'n', '2', '5', APPEND, '2', '9', '',
+           '', '', '3', '', '']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + dup
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config, errors = run_config(answers)
     assert 'the same level given twice' in errors
@@ -247,14 +259,15 @@ def test_def_points_dup_level() -> None:
 
 
 def test_def_points_seeded() -> None:
-    """Test a stored guess pre-fills the form and the table."""
-    fill = ['y', '', '', '1', '1', '2', '2', '3', '8', '']
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + fill
+    """Test a stored guess pre-fills the form and the matrix."""
+    fill = ['y', '', '', '1', '2', '3', '8', '']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + fill
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     first = backlog_ops_wizard(bridge(answers))
-    kept = (REMAINING_OFF + COMPANY
-            + ['0', '0', '0', '0'] + LEVELS_KEEP + ['', '', '', '']
+    kept = (REMAINING_OFF + COMPANY + NO_PERSONS
+            + ['0', '0', '0'] + LEVELS_KEEP + [''] * 3
+            + keep_matrix(2, 2)
             + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     again = backlog_ops_wizard(bridge(kept), default=first)
     points = again.default_story_points
@@ -272,9 +285,9 @@ def test_input_rename_wizard() -> None:
     """
     edit_backlog = ['1', 'Issue ID', ':+', '', 'Junk', ':+', 'note',
                     'My Note']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0']
                + ['1'] + ['in1'] + ['1'] + CSV_OPTS
-               + edit_backlog + [''] + [''] + STATUS_KEEP
+               + edit_backlog + [''] + [''] + IN_STATUS_KEEP
                + ['0']
                + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
                + GUI_MAPS_KEEP + JIRA_SKIP)
@@ -292,8 +305,8 @@ def test_stage_heads_order() -> None:
     input and output presets, the levels, the status map and the GUI
     display, each exactly once and in the order the stages are collected.
     """
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     out = config_stdout(answers)
     positions = [out.find(head) for head in CONFIG_HEADS]
@@ -307,9 +320,9 @@ def test_stage_heads_presets() -> None:
     A run that adds one input and one output preset shows every stage
     heading once and in the order the stages are collected.
     """
-    answers = (REMAINING_OFF + COMPANY + ['0', '0']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0']
                + ['1'] + ['in name', 'in1'] + ['1'] + CSV_OPTS
-               + ['2', 'Type', ''] + [''] + STATUS_KEEP
+               + ['2', 'Type', ''] + [''] + IN_STATUS_KEEP
                + ['1'] + ['out1'] + ['1'] + CSV_OPTS
                + MAPS_KEEP + ['numeric', '']
                + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
@@ -339,8 +352,8 @@ def test_head_repeats_on_back() -> None:
     stage, so the trail shows the workforce heading once but the input and
     output headings twice, and still reaches every stage.
     """
-    answers = (REMAINING_OFF + COMPANY + ['0', '0', '0'] + [':b'] + ['0', '0']
-               + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0'] + [':b']
+               + ['0', '0'] + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
                + GUI_MAPS_KEEP + JIRA_SKIP)
     out = config_stdout(answers)
     assert out.count(_WORKFORCE_HEAD) == 1
@@ -376,7 +389,7 @@ def test_preset_input() -> None:
     kept unchanged.
     """
     answers = ['input', '1'] + CSV_OPTS + ['2', 'Type', ''] + [''] \
-        + STATUS_KEEP
+        + IN_STATUS_KEEP
     config = preset_wizard(bridge(answers))
     assert isinstance(config, InputFormatConfig)
     assert config.backlog_to_internal == {'Type': 'level'}
@@ -399,7 +412,7 @@ def test_preset_output() -> None:
 
 def test_preset_default_input() -> None:
     """Test a blank direction answer defaults to an empty input preset."""
-    answers = [''] + ['1'] + CSV_OPTS + MAPS_KEEP + STATUS_KEEP
+    answers = [''] + ['1'] + CSV_OPTS + MAPS_KEEP + IN_STATUS_KEEP
     config = preset_wizard(bridge(answers))
     assert isinstance(config, InputFormatConfig)
     assert not config.backlog_to_internal
@@ -420,9 +433,9 @@ def test_preset_reexport() -> None:
 
 def test_global_status_wizard() -> None:
     """Test the wizard captures a global status map with an added row."""
-    add = [':+', 'Reviewing', 'IN_PROGRESS', '']
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
+    add = STATUS_KEEP[:-1] + [APPEND, 'Reviewing', 'IN_PROGRESS'] + DONE
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
                + add + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     expected = {**DEF_STATUS_INPUT_MAP, 'Reviewing': Status.IN_PROGRESS}
@@ -430,9 +443,9 @@ def test_global_status_wizard() -> None:
 
 
 def test_global_status_def() -> None:
-    """Test accepting the global status table keeps the default map."""
-    answers = (REMAINING_OFF + COMPANY
-               + ['0', '0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
+    """Test accepting the global status matrix keeps the default map."""
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
+               + ['0', '0', '0'] + LEVELS_KEEP + POINTS_SKIP
                + STATUS_KEEP + GUI_MAPS_KEEP + JIRA_SKIP)
     config = backlog_ops_wizard(bridge(answers))
     assert config.status_input_map == DEF_STATUS_INPUT_MAP
@@ -440,8 +453,8 @@ def test_global_status_def() -> None:
 
 def test_in_preset_status() -> None:
     """Test an input preset captures its own status override map."""
-    add = [':+', 'Spike', 'TODO', '']
-    answers = (REMAINING_OFF + COMPANY + ['0', '0']
+    add = [APPEND, 'Spike', 'TODO'] + DONE
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0']
                + ['1'] + ['in1'] + ['1'] + CSV_OPTS
                + MAPS_KEEP + add
                + ['0']
@@ -454,7 +467,7 @@ def test_in_preset_status() -> None:
 
 def test_preset_input_status() -> None:
     """Test the stand-alone input preset wizard captures a status map."""
-    add = [':+', 'Testing', 'DONE', '']
+    add = [APPEND, 'Testing', 'DONE'] + DONE
     answers = ['input', '1'] + CSV_OPTS + MAPS_KEEP + add
     config = preset_wizard(bridge(answers))
     assert isinstance(config, InputFormatConfig)

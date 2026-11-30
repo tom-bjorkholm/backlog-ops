@@ -2,12 +2,14 @@
 """Reusable field-input helpers for the wizards.
 
 The ``_read_*`` and ``_parse_*`` helpers ask and validate the single-value
-and whole-table fields, such as a preset name, the column rename maps and
-the backlog item levels, and pre-fill each from an optional seed value so a
-re-asked or default-driven question opens on the earlier answer. The
-re-runnable :class:`_Navigator` that calls them lives in
-:mod:`backlogops.wizard_navigator`; the one-screen form toolkit, which now
-asks the company work hours and its exception periods, lives in
+and whole-table fields, such as a preset name, the column rename maps, the
+backlog item levels and the status-name maps, and pre-fill each from an
+optional seed value so a re-asked or default-driven question opens on the
+earlier answer. The levels and the status-name maps are list matrices of
+:mod:`backlogops.wizard_matrix`; the column rename maps, the Jira column
+maps and the issue-type map are tables, since they start with fixed rows.
+The re-runnable :class:`_Navigator` that calls them lives in
+:mod:`backlogops.wizard_navigator`; the one-screen form toolkit lives in
 :mod:`backlogops.wizard_forms`. The small domain helper
 :func:`_backlog_map_fields` is shared by the configuration and the preset
 wizards.
@@ -28,7 +30,11 @@ from wizard_ui_bridge import TableCell, TableColumn, WizardUiBridge
 from backlogops.backlog import Status
 from backlogops.jira_io_config import JiraAttrPath, JiraAttrType, \
     JiraColumnMap, JiraIssueTypeMap
-from backlogops.wizard_forms import name_error
+from backlogops.no_text_io import NoTextIO
+from backlogops.wizard_forms import FormField, FormResult, int_field, \
+    name_error, opt_choice_field, opt_text_field, text_field
+from backlogops.wizard_matrix import ListMatrix, all_rules, each_row, \
+    run_matrix, unique_rule
 from backlogops.levels import DEFAULT_LEVELS, Level, Levels, levels_from_list
 from backlogops.table_rows import BACKLOG_FIELDS, LEVEL_COLUMN, \
     LEVEL_NAME_COLUMN
@@ -336,38 +342,32 @@ def _split_aliases(text: Optional[str]) -> list[str]:
     return [alias.strip() for alias in text.split(',') if alias.strip()]
 
 
-def _levels_check(table: list[list[Optional[str]]],
-                  position: tuple[int, int]) -> tuple[bool, str]:
-    """Give early feedback that a level number or name cell is valid."""
-    row, col = position
-    if col == 0:
-        ok = _parse_level_int(table[row][0]) is not None
-        return (ok, '' if ok else 'Enter the level as a whole number.')
-    if col == 1:
-        ok = bool(table[row][1])
-        return (ok, '' if ok else 'Enter a non-empty level name.')
-    return (True, '')
+def _level_columns() -> list[FormField]:
+    """Return the columns of the backlog item levels matrix."""
+    return [int_field('level', 'Level'), text_field('name', 'Name'),
+            opt_text_field('aliases', 'Aliases (comma separated)')]
 
 
-def _parse_levels(table: list[list[Optional[str]]]) -> Optional[list[Level]]:
-    """Return the levels from a table, or None when a cell is invalid."""
-    levels: list[Level] = []
-    for row in table:
-        number = _parse_level_int(row[0])
-        name = row[1]
-        if number is None or not name:
-            return None
-        levels.append(Level(level=number, name=name,
-                            aliases=_split_aliases(row[2])))
-    return levels
-
-
-def _level_cells(levels: Sequence[Level]) -> list[list[TableCell]]:
-    """Return the table rows filled from the given levels."""
-    return [[TableCell(value=str(level.level)),
-             TableCell(value=level.name),
-             TableCell(value=', '.join(level.aliases))]
+def _level_rows(levels: Sequence[Level]) -> list[FormResult]:
+    """Return the levels matrix rows of the given levels."""
+    return [FormResult({'level': level.level, 'name': level.name,
+                        'aliases': ', '.join(level.aliases)})
             for level in levels]
+
+
+def _level_from(row: FormResult) -> Level:
+    """Return the level of one levels matrix row."""
+    return Level(level=row.whole('level'), name=row.text('name'),
+                 aliases=_split_aliases(row.opt_text('aliases')))
+
+
+def _levels_rule(rows: list[FormResult]) -> Optional[str]:
+    """Return why the levels of the matrix are inconsistent, or None.
+
+    The rule runs after every change, so the error report of the check is
+    discarded; its message is shown in the matrix instead.
+    """
+    return _levels_problem([_level_from(row) for row in rows], NoTextIO())
 
 
 def _levels_problem(levels: list[Level], error_file: TextIO) -> Optional[str]:
@@ -392,31 +392,18 @@ def _cells_from_table(table: list[list[Optional[str]]]
 
 def _read_levels(ui: WizardUiBridge,
                  seed: Optional[list[Level]] = None) -> list[Level]:
-    """Ask the backlog item levels as one variable-row table question.
+    """Ask the backlog item levels as one list matrix, a level per row.
 
-    Each cell is checked as it is entered, and the whole table is then
-    checked for consistency. An inconsistent table is re-asked with the
-    user's own rows kept, so the reported duplicate can be corrected. The
-    table is pre-filled from the seed levels, or from the default levels
-    when no seed is given.
+    Each cell is checked as it is entered, and the whole matrix for
+    consistency, so a repeated level number, name or alias is reported
+    while the levels are edited. The matrix is pre-filled from the seed
+    levels, or from the default levels when no seed is given.
     """
-    columns = [TableColumn(header='Level'), TableColumn(header='Name'),
-               TableColumn(header='Aliases (comma separated)')]
-    cells = _level_cells(seed if seed else list(DEFAULT_LEVELS.values()))
-    reason: Optional[str] = None
-    while True:
-        table = ui.ask_table(columns, cells, _LEVELS_INSTRUCTION,
-                             re_ask_reason=reason, partial_check=_levels_check,
-                             min_rows=1, max_rows=_MAX_LEVELS)
-        levels = _parse_levels(table)
-        if levels is not None:
-            reason = _levels_problem(levels, ui.error_file())
-            if reason is None:
-                return levels
-        else:
-            reason = ('Enter a whole-number level and a non-empty name in '
-                      'every row.')
-        cells = _cells_from_table(table)
+    matrix = ListMatrix(_LEVELS_INSTRUCTION, _level_columns(), 1, _MAX_LEVELS,
+                        _levels_rule)
+    rows = run_matrix(ui, matrix, _level_rows(
+        seed if seed else list(DEFAULT_LEVELS.values())))
+    return [_level_from(row) for row in rows]
 
 
 _ISSUE_TYPE_INSTRUCTION = (
@@ -481,53 +468,33 @@ _STATUS_NAMES = [status.name for status in Status]
 _MAX_STATUS_MAP = 50
 """Upper bound on the number of status-name mappings the wizard accepts."""
 
-_STATUS_TARGETS_HINT = ('Internal status is one of '
-                        + ', '.join(_STATUS_NAMES) + '.')
-"""Hint listing the valid internal status names."""
+_BLANK_STATUS_NOTE = 'A row with a blank file status name is ignored.'
+"""Note shown after the question of a status-name map matrix."""
 
 
-def _status_target(text: Optional[str]) -> Optional[str]:
-    """Return the internal status name in ``text`` (case-insensitive)."""
-    if text is None:
-        return None
-    upper = text.strip().upper()
-    return upper if upper in _STATUS_NAMES else None
+def _status_columns() -> list[FormField]:
+    """Return the columns of a status-name map matrix."""
+    return [opt_text_field('name', 'File status name'),
+            opt_choice_field('status', 'Internal status', _STATUS_NAMES)]
 
 
-def _status_check(table: list[list[Optional[str]]],
-                  position: tuple[int, int]) -> tuple[bool, str]:
-    """Give early feedback that a status-map row is complete and valid."""
-    row = position[0]
-    name, target = table[row][0], table[row][1]
-    if target and _status_target(target) is None:
-        return (False, _STATUS_TARGETS_HINT)
-    if target and not name:
-        return (False, 'Enter the file status name for this row.')
-    return (True, '')
+def _status_row_rule(row: FormResult) -> Optional[str]:
+    """Require an internal status for a row with a file status name."""
+    if row.opt_text('name') and row.opt_text('status') is None:
+        return 'Choose the internal status for this file status name.'
+    return None
 
 
-def _parse_status_map(table: list[list[Optional[str]]]
-                      ) -> Optional[dict[str, Status]]:
-    """Return the status map from a table, or None when a row is invalid.
+def _status_rows(mapping: Optional[dict[str, Status]]) -> list[FormResult]:
+    """Return the status-name map matrix rows of a stored map."""
+    return [FormResult({'name': name, 'status': status.name})
+            for name, status in (mapping or {}).items()]
 
-    A row with a blank file status name is ignored. A non-blank file
-    status name needs a valid internal status. A file status name that
-    repeats (case-insensitively) makes the table invalid.
-    """
-    mapping: dict[str, Status] = {}
-    seen: set[str] = set()
-    for name, target in ((row[0], row[1]) for row in table):
-        if not name:
-            continue
-        status_name = _status_target(target)
-        if status_name is None:
-            return None
-        lowered = name.lower()
-        if lowered in seen:
-            return None
-        seen.add(lowered)
-        mapping[name] = Status[status_name]
-    return mapping
+
+def _parse_status_map(rows: list[FormResult]) -> dict[str, Status]:
+    """Return the status map of the matrix rows with a file status name."""
+    return {name: Status[row.text('status')] for row in rows
+            if (name := row.opt_text('name'))}
 
 
 def _merge_status_defaults(default_map: Optional[dict[str, Status]],
@@ -546,42 +513,24 @@ def _merge_status_defaults(default_map: Optional[dict[str, Status]],
     return result
 
 
-def _status_map_cells(default_map: Optional[dict[str, Status]]
-                      ) -> list[list[TableCell]]:
-    """Return seed rows for a status-name mapping table."""
-    if default_map is None:
-        return []
-    return [[TableCell(value=name), TableCell(value=status.name)]
-            for name, status in default_map.items()]
-
-
 def _read_status_map(ui: WizardUiBridge, question: str,
                      default_map: Optional[dict[str, Status]] = None,
                      seed: Optional[dict[str, Status]] = None
                      ) -> dict[str, Status]:
-    """Ask the input status-name map as one variable-row table.
+    """Ask the input status-name map as one list matrix.
 
-    Each row maps an extra file status name to an internal status. The
-    table starts from the seed map, or from ``default_map`` when no seed
-    is given, and is empty when neither is given. It may be left empty for
-    no extra names. An invalid table is re-asked with the user's own rows
-    kept.
+    Each row maps an extra file status name, compared ignoring case, to
+    an internal status. The matrix starts from the seed map, or from
+    ``default_map`` when no seed is given, and is empty when neither is
+    given. It may be left empty for no extra names.
     """
-    columns = [TableColumn(header='File status name'),
-               TableColumn(header='Internal status')]
-    cells = _status_map_cells(seed if seed is not None else default_map)
-    instruction = f'{question} {_STATUS_TARGETS_HINT}'
-    reason: Optional[str] = None
-    while True:
-        table = ui.ask_table(columns, cells, instruction, re_ask_reason=reason,
-                             partial_check=_status_check, min_rows=0,
-                             max_rows=_MAX_STATUS_MAP)
-        mapping = _parse_status_map(table)
-        if mapping is not None:
-            return _merge_status_defaults(default_map, mapping)
-        reason = ('Map each file status name once to '
-                  + ', '.join(_STATUS_NAMES) + '.')
-        cells = _cells_from_table(table)
+    matrix = ListMatrix(f'{question} {_BLANK_STATUS_NOTE}', _status_columns(),
+                        0, _MAX_STATUS_MAP,
+                        all_rules(unique_rule('name', 'file status name'),
+                                  each_row(_status_row_rule)))
+    rows = run_matrix(ui, matrix, _status_rows(
+        seed if seed is not None else default_map))
+    return _merge_status_defaults(default_map, _parse_status_map(rows))
 
 
 _JIRA_KINDS = [kind.name for kind in JiraAttrType]
@@ -617,10 +566,23 @@ def _jira_field_rows(field: str,
                      attrs: Sequence[JiraAttrPath]) -> list[list[TableCell]]:
     """Return the row or rows that map one internal field."""
     if not attrs:
-        return [[TableCell(value=field), TableCell(value=''),
+        return [[TableCell(value=field), _kind_cell(None),
                  TableCell(value='')]]
-    return [[TableCell(value=field), TableCell(value=attr.kind.name),
+    return [[TableCell(value=field), _kind_cell(attr.kind.name),
              TableCell(value=_path_text(attr))] for attr in attrs]
+
+
+def _kind_cell(kind: Optional[str]) -> TableCell:
+    """Return the attribute kind cell, a choice that may be left blank."""
+    return TableCell(value=kind or None, choices=tuple(_JIRA_KINDS),
+                     nullable=True)
+
+
+def _jira_cells_from_table(table: list[list[Optional[str]]]
+                           ) -> list[list[TableCell]]:
+    """Return the user's Jira column-map rows as seed cells for a re-ask."""
+    return [[TableCell(value=row[0] or ''), _kind_cell(row[1]),
+             TableCell(value=row[2] or '')] for row in table]
 
 
 def _jira_map_cells(fields: list[str],
@@ -645,8 +607,6 @@ def _jira_map_check(table: list[list[Optional[str]]],
     """Give early feedback that a Jira column-map row is valid."""
     row, col = position
     kind, path = table[row][1], table[row][2]
-    if col == 1 and kind and kind.strip().upper() not in _JIRA_KINDS:
-        return (False, 'Kind is one of ' + ', '.join(_JIRA_KINDS) + '.')
     if col == 2 and path and not kind:
         return (False, 'Enter the kind for this path.')
     return (True, '')
@@ -719,4 +679,4 @@ def _read_jira_map(ui: WizardUiBridge, fields: list[str],
         if mapping is not None:
             return mapping
         reason = _JIRA_MAP_REASON
-        cells = _cells_from_table(table)
+        cells = _jira_cells_from_table(table)

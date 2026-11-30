@@ -11,8 +11,12 @@ display and the Jira integration. They drive any ``WizardUiBridge`` of
 ``wizard_ui_bridge``, so the same wizard logic runs on a console text
 interface, a Textual full-screen interface or a graphical user interface.
 
-Each repeated part is asked by first requesting a count and then collecting
-exactly that many items, so there are no open-ended "add another?" prompts.
+The repeated parts of the workforce (the company periods, the persons and
+their work-hour exceptions, and the members, full-time-equivalent
+exceptions and aliases of a team) are each asked as one list matrix, where
+the user sees every item and adds or deletes rows. The teams themselves are
+asked by first requesting a count and then collecting exactly that many
+teams, so there are no open-ended "add another?" prompts.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in
@@ -39,7 +43,9 @@ from backlogops.wizard_helpers import _backlog_map_fields
 from backlogops.wizard_navigator import _Navigator, _ask_display
 from backlogops.wizard_forms import FormField, FormResult, choice_field, \
     date_field, int_field, number_field, opt_date_field, text_field, \
-    unique_name_field, yes_no_field
+    yes_no_field
+from backlogops.wizard_matrix import ListMatrix, all_rules, each_row, \
+    unique_rule
 from backlogops.io_preset_wizard import _build_input_presets, \
     _build_output_presets
 from backlogops.jira_wizard import _build_jira_config
@@ -254,32 +260,64 @@ def _levels_or_none(levels: list[Level]) -> Optional[list[Level]]:
     return levels
 
 
-_COMPANY_QUESTION = (
-    'Configure the company work hours.\n'
-    'Set the work hours for each week day, then, if there are any, the '
-    'first holiday, closure or special-work period and how many more '
-    'there are.')
-"""Instruction shown above the combined company work-hours form."""
+_COMPANY_QUESTION = 'Configure the company work hours for each week day.'
+"""Instruction shown above the company weekly work-hours form."""
 
 
-_MAX_EXCEPTIONS = 60
-"""Upper bound on the number of extra company periods the wizard adds."""
+_PERIODS_QUESTION = (
+    'Holiday, closure and special-work periods of the company, one period '
+    'per row (leave the matrix empty when there are none):')
+"""Instruction shown above the company periods matrix."""
+
+
+_PERSONS_QUESTION = (
+    'The persons of the workforce, one person per row. Tick the box of a '
+    'person who has vacations or other work-hour exceptions; those are '
+    'asked next, one person at a time.')
+"""Instruction shown above the persons matrix."""
+
+
+_MEMBERS_QUESTION = (
+    'The members of the team, one member per row, with the share of full '
+    'time each works in this team and, if limited, the membership dates:')
+"""Instruction shown above the team members matrix."""
+
+
+_FTE_QUESTION = (
+    'Periods when a member works another share of full time in this team, '
+    'one period per row (leave the matrix empty when there are none):')
+"""Instruction shown above the team full-time-equivalent exceptions."""
+
+
+_ALIASES_QUESTION = (
+    'Other names of the team, one alias per row (leave the matrix empty '
+    'when there are none):')
+"""Instruction shown above the team aliases matrix."""
+
+
+_MAX_PERIODS = 60
+"""Upper bound on the number of rows of a matrix of periods."""
+
+
+_MAX_PERSONS = 999
+"""Upper bound on the number of persons in the persons matrix."""
+
+
+_MAX_ALIASES = 30
+"""Upper bound on the number of aliases of one team."""
 
 
 def _build_company(nav: _Navigator,
                    default: Optional[AvailableTeams]) -> CompanyWorkHours:
-    """Ask for the company weekly schedule and holiday periods.
-
-    The weekly work hours and the first holiday, closure or special-work
-    period are asked together on one form; any further periods each get
-    their own form whose question lists the periods entered so far.
-    """
+    """Ask the company weekly schedule on a form, then its periods matrix."""
     company = default.company_work_hours if default else None
-    values = nav.ask_form(_COMPANY_QUESTION, _company_fields(), _company_rule,
+    values = nav.ask_form(_COMPANY_QUESTION, _schedule_fields(),
                           seed=_company_seed(company))
-    stored = company.exceptions if company else []
+    periods = nav.ask_matrix(_periods_matrix(_PERIODS_QUESTION, 0),
+                             seed=_period_rows(company.exceptions
+                                               if company else []))
     return CompanyWorkHours(work_hours=_schedule_from(values),
-                            exceptions=_build_exceptions(nav, values, stored))
+                            exceptions=[_period_from(row) for row in periods])
 
 
 def _schedule_fields() -> list[FormField]:
@@ -294,185 +332,110 @@ def _schedule_fields() -> list[FormField]:
             for day in WeekDay]
 
 
-def _company_fields() -> list[FormField]:
-    """Return the combined company schedule and first-period fields."""
-    periods_q = 'Any holiday, closure or special-work periods?'
-    more_q = 'Number of additional such periods'
-    return (_schedule_fields()
-            + [yes_no_field('has_periods', periods_q, False)]
-            + _exception_fields()
-            + [int_field('more', more_q, default=0, minimum=0,
-                         maximum=_MAX_EXCEPTIONS)])
-
-
-def _company_rule(values: FormResult) -> tuple[Optional[str], set[str]]:
-    """Disable the period fields with no periods, else order-check them."""
-    if not values.flag('has_periods'):
-        return None, {'start', 'end', 'hours', 'new_days', 'more'}
-    return _period_rule(values)
-
-
 def _company_seed(company: Optional[CompanyWorkHours]) -> Optional[FormResult]:
-    """Return the combined company form values from stored work hours."""
+    """Return the company weekly work-hours form values, if stored."""
     if company is None:
         return None
-    values: dict[str, object] = {
+    return FormResult({
         day.name.lower(): company.work_hours.get(day, DEFAULT_WORK_WEEK[day])
-        for day in WeekDay}
-    periods = company.exceptions
-    values['has_periods'] = bool(periods)
-    values['more'] = max(len(periods) - 1, 0)
-    if periods:
-        values.update(_period_values(periods[0]))
-    return FormResult(values)
+        for day in WeekDay})
 
 
 def _schedule_from(values: FormResult) -> ScheduleWorkHours:
-    """Return the weekly schedule read from the combined company form."""
+    """Return the weekly schedule read from the company form."""
     return {day: values.number(day.name.lower()) for day in WeekDay}
 
 
-def _build_exceptions(nav: _Navigator, values: FormResult,
-                      stored: list[ExceptionWorkHours]
-                      ) -> list[ExceptionWorkHours]:
-    """Return the company periods, the first from the combined form."""
-    if not values.flag('has_periods'):
-        return []
-    first = _period_from(values)
-    rest = stored[1:] if len(stored) > 1 else []
-    return [first] + _more_exceptions(nav, values.whole('more'), first, rest)
+def _periods_matrix(question: str, min_rows: int) -> ListMatrix:
+    """Return the matrix of work-hour exception periods, one per row."""
+    return ListMatrix(question, _exception_fields(), min_rows, _MAX_PERIODS,
+                      each_row(_period_rule))
 
 
-def _more_exceptions(nav: _Navigator, count: int, first: ExceptionWorkHours,
-                     seeds: list[ExceptionWorkHours]
-                     ) -> list[ExceptionWorkHours]:
-    """Collect the additional company periods after the first one.
-
-    Each period is asked on its own form whose question lists the periods
-    entered so far. The running list is reset on the first item, so a
-    replayed sub-level after a back or cancel request does not double it.
-    """
-    shown = [first]
-
-    def build(item: Optional[tuple[int, Optional[ExceptionWorkHours]]]
-              ) -> ExceptionWorkHours:
-        """Ask one additional period, shown after the earlier ones."""
-        assert item is not None
-        index, seed = item
-        if index == 0:
-            del shown[1:]
-        values = nav.ask_form(_more_question(shown), _exception_fields(),
-                              _period_rule, seed=_exc_seed(seed))
-        shown.append(_period_from(values))
-        return shown[-1]
-    indexed: list[tuple[int, Optional[ExceptionWorkHours]]] = [
-        (k, seeds[k] if k < len(seeds) else None) for k in range(count)]
-    return nav.counted(count, indexed, build)
+def _exception_fields() -> list[FormField]:
+    """Return the columns of a work-hour exception period."""
+    return [
+        date_field('start', 'Start date'),
+        date_field('end', 'End date'),
+        number_field('hours', 'Work hours per day', default=0.0, minimum=0.0),
+        yes_no_field('new_days', 'Adds work on free days', False,
+                     help_text='Whether the period adds work on days that '
+                     'are normally free.')]
 
 
-def _more_question(shown: list[ExceptionWorkHours]) -> str:
-    """Return the next-period question listing the periods entered so far."""
-    lines = ['Configure the next holiday, closure or special-work period.',
-             'Periods entered so far:']
-    return '\n'.join(lines + [_period_line(period) for period in shown])
+def _period_rows(periods: list[ExceptionWorkHours]) -> list[FormResult]:
+    """Return the matrix rows of stored work-hour exception periods."""
+    return [FormResult({'start': period.start_date, 'end': period.end_date,
+                        'hours': period.hours_per_day,
+                        'new_days': period.new_work_days})
+            for period in periods]
 
 
-def _period_line(period: ExceptionWorkHours) -> str:
-    """Return a one-line summary of one exception period."""
-    extra = ' (adds free-day work)' if period.new_work_days else ''
-    return (f'  {period.start_date} to {period.end_date}: '
-            f'{period.hours_per_day:g} h/day{extra}')
-
-
-def _period_values(period: ExceptionWorkHours) -> dict[str, object]:
-    """Return the form values for one work-hour exception period."""
-    return {'start': period.start_date, 'end': period.end_date,
-            'hours': period.hours_per_day, 'new_days': period.new_work_days}
-
-
-def _exc_seed(exc: Optional[ExceptionWorkHours]) -> Optional[FormResult]:
-    """Return the work-hour exception form values from an exception."""
-    return None if exc is None else FormResult(_period_values(exc))
-
-
-def _period_rule(values: FormResult) -> tuple[Optional[str], set[str]]:
+def _period_rule(values: FormResult) -> Optional[str]:
     """Reject an end date that falls before its start date."""
     start = values.opt_day('start')
     end = values.opt_day('end')
     if start is not None and end is not None and end < start:
-        return 'The end date must not be before the start date.', set()
-    return None, set()
-
-
-def _exception_fields() -> list[FormField]:
-    """Return the fields of the one-screen work-hour exception form."""
-    return [
-        date_field('start', 'Start date'),
-        date_field('end', 'End date'),
-        number_field('hours', 'Work hours per day during the period',
-                     default=0.0, minimum=0.0),
-        yes_no_field('new_days', 'Does this add work on days that are '
-                     'normally free?', False)]
+        return 'The end date must not be before the start date.'
+    return None
 
 
 def _period_from(values: FormResult) -> ExceptionWorkHours:
-    """Return one exception period from a form's period fields."""
+    """Return one exception period from a row of a periods matrix."""
     return ExceptionWorkHours(start_date=values.day('start'),
                               end_date=values.day('end'),
                               hours_per_day=values.number('hours'),
                               new_work_days=values.flag('new_days'))
 
 
-def _ask_exception(nav: _Navigator, seed: Optional[ExceptionWorkHours] = None
-                   ) -> ExceptionWorkHours:
-    """Ask for one work-hour exception period on a single form."""
-    values = nav.ask_form('Configure the work-hour exception period.',
-                          _exception_fields(), _period_rule,
-                          seed=_exc_seed(seed))
-    return _period_from(values)
-
-
 def _build_persons(nav: _Navigator,
                    default: Optional[AvailableTeams]) -> dict[str, Person]:
-    """Ask for a counted list of persons and their exceptions."""
-    people = list(default.persons.values()) if default else []
-    count = nav.ask_count('Number of persons', seed=len(people))
-    persons: dict[str, Person] = {}
-    for k in range(count):
-        seed = people[k] if k < len(people) else None
-        person = nav.level(partial(_ask_person, nav, persons, seed))
-        persons[person.name.lower()] = person
-    return persons
+    """Ask the persons on a matrix, then the exceptions of each ticked one.
 
-
-def _person_fields(taken: set[str]) -> list[FormField]:
-    """Return the name and exception-count fields of a person form."""
-    return [unique_name_field('name', 'Person name', taken),
-            int_field('n_exc', 'Number of vacation or work-hour exceptions',
-                      default=0, minimum=0)]
-
-
-def _person_seed(seed: Optional[Person]) -> Optional[FormResult]:
-    """Return the person form values from a person."""
-    if seed is None:
-        return None
-    return FormResult({'name': seed.name, 'n_exc': len(seed.exceptions)})
-
-
-def _ask_person(nav: _Navigator, persons: dict[str, Person],
-                seed: Optional[Person] = None) -> Person:
-    """Ask a person's name and exception count, then the exceptions.
-
-    The name and the number of personal work-hour exceptions are one
-    form; each exception period is then a separate form.
+    The stored exceptions of a person pre-fill that person's exceptions
+    matrix, found by the person's name.
     """
-    values = nav.ask_form('Configure the person.',
-                          _person_fields(set(persons)),
-                          seed=_person_seed(seed))
-    seq = seed.exceptions if seed else []
-    exceptions = nav.counted(values.whole('n_exc'), seq,
-                             partial(_ask_exception, nav))
-    return Person(name=values.text('name'), exceptions=exceptions)
+    people = list(default.persons.values()) if default else []
+    rows = nav.ask_matrix(_persons_matrix(),
+                          seed=[_person_row(person) for person in people])
+    stored = {person.name.lower(): person.exceptions for person in people}
+    persons = nav.counted(len(rows), rows, partial(_ask_person, nav, stored))
+    return {person.name.lower(): person for person in persons}
+
+
+def _persons_matrix() -> ListMatrix:
+    """Return the matrix of person names and their exception ticks."""
+    columns = [text_field('name', 'Person name'),
+               yes_no_field('has_exc', 'Has exceptions', False,
+                            help_text='Whether the person has vacations or '
+                            'other periods with other work hours.')]
+    return ListMatrix(_PERSONS_QUESTION, columns, 0, _MAX_PERSONS,
+                      unique_rule('name', 'person name'))
+
+
+def _person_row(person: Person) -> FormResult:
+    """Return the persons matrix row of a stored person."""
+    return FormResult({'name': person.name,
+                       'has_exc': bool(person.exceptions)})
+
+
+def _ask_person(nav: _Navigator, stored: dict[str, list[ExceptionWorkHours]],
+                row: Optional[FormResult]) -> Person:
+    """Return the person of one matrix row, asking its exceptions if ticked.
+
+    Every person row is its own counted item, also when it is not ticked,
+    so the exceptions remembered for a row stay with that row when another
+    person is unticked. A ticked person has at least one exception.
+    """
+    assert row is not None
+    name = row.text('name')
+    if not row.flag('has_exc'):
+        return Person(name=name, exceptions=[])
+    question = (f'Vacations and other work-hour exceptions of {name}, one '
+                'period per row:')
+    periods = nav.ask_matrix(_periods_matrix(question, 1),
+                             seed=_period_rows(stored.get(name.lower(), [])))
+    return Person(name=name, exceptions=[_period_from(r) for r in periods])
 
 
 def _build_teams(nav: _Navigator, person_names: list[str],
@@ -487,27 +450,17 @@ def _build_teams(nav: _Navigator, person_names: list[str],
             for k in range(count)]
 
 
-def _team_fields(person_names: list[str], seed: Optional[Team],
-                 focus: Optional[float]) -> list[FormField]:
-    """Return the fields of the combined team form.
+def _team_fields(focus: Optional[float]) -> list[FormField]:
+    """Return the fields of the team form.
 
-    The team name, the number of members and aliases, the velocity and
-    the sprint length are asked together, followed by whether the team
-    has a focus factor of its own and which, when ``focus`` is the
-    default focus factor rather than None. The member count is capped at
-    the number of persons, since a person joins a team at most once. The
-    full-time-equivalent sum is asked later, after the members, so it can
-    default to the entered member count.
+    The team name, the velocity and the sprint length are asked together,
+    followed by whether the team has a focus factor of its own and which,
+    when ``focus`` is the default focus factor rather than None. The
+    members, the full-time-equivalent sum and the aliases are asked after
+    the form.
     """
-    max_members = len(person_names)
-    members = min(len(seed.members), max_members) if seed else 0
-    aliases = len(seed.aliases) if seed else 0
     return [
         text_field('name', 'Team name'),
-        int_field('members', 'Number of team members', default=members,
-                  minimum=0, maximum=max_members),
-        int_field('aliases', 'Number of team aliases', default=aliases,
-                  minimum=0),
         number_field('velocity', 'Team velocity', default=0.0, minimum=0.0),
         int_field('sprint', 'Sprint length in working days', default=10,
                   minimum=1)] + \
@@ -515,12 +468,10 @@ def _team_fields(person_names: list[str], seed: Optional[Team],
 
 
 def _team_seed(team: Optional[Team]) -> Optional[FormResult]:
-    """Return the combined team form values from a team."""
+    """Return the team form values from a team."""
     if team is None:
         return None
-    return FormResult({'name': team.name, 'members': len(team.members),
-                       'aliases': len(team.aliases),
-                       'velocity': team.velocity,
+    return FormResult({'name': team.name, 'velocity': team.velocity,
                        'sprint': team.sprint_length,
                        **_team_focus_seed(team.focus_factor)})
 
@@ -528,23 +479,23 @@ def _team_seed(team: Optional[Team]) -> Optional[FormResult]:
 def _ask_team(nav: _Navigator, person_names: list[str],
               seed: Optional[Team] = None, *,
               focus: Optional[float] = None) -> Team:
-    """Ask for one team on one form, then its members, sum-FTE and aliases.
+    """Ask one team: its form, members, sum-FTE and aliases.
 
-    The name, member and alias counts, velocity and sprint length are one
-    form, with the own focus factor when ``focus`` is the default one
-    rather than None. The members follow, then the full-time-equivalent
-    sum (which defaults to the number of members entered), then the
-    aliases. A team not asked for a focus factor keeps the one it had.
+    The name, velocity and sprint length are one form, with the own focus
+    factor when ``focus`` is the default one rather than None. The members
+    and their full-time-equivalent exceptions follow in a sub-level of
+    their own, so the questions after them keep their place when there is
+    no person to choose. Then the full-time-equivalent sum (which defaults
+    to the sum of the members' full-time equivalents) and the aliases are
+    asked. A team not asked for a focus factor keeps the one it had.
     """
-    values = nav.ask_form('Configure the team.',
-                          _team_fields(person_names, seed, focus),
+    values = nav.ask_form('Configure the team.', _team_fields(focus),
                           _team_focus_rule, seed=_team_seed(seed))
-    members = _build_members(nav, person_names, values.whole('members'),
-                             seed.members if seed else [])
-    sum_fte = _ask_sum_fte(nav, values.number('velocity'), len(members),
+    members = nav.level(partial(_build_members, nav, person_names,
+                                seed.members if seed else []))
+    sum_fte = _ask_sum_fte(nav, values.number('velocity'), members,
                            seed.sum_fte_at_velocity if seed else None)
-    aliases = _build_aliases(nav, values.whole('aliases'),
-                             seed.aliases if seed else [])
+    aliases = _build_aliases(nav, seed.aliases if seed else [])
     kept = seed.focus_factor if seed else None
     return Team(name=values.text('name'), velocity=values.number('velocity'),
                 sum_fte_at_velocity=sum_fte,
@@ -553,112 +504,130 @@ def _ask_team(nav: _Navigator, person_names: list[str],
                 aliases=aliases, members=members)
 
 
-def _ask_sum_fte(nav: _Navigator, velocity: float, member_count: int,
+def _ask_sum_fte(nav: _Navigator, velocity: float, members: list[Membership],
                  seed: Optional[float]) -> float:
     """Ask the sum of full-time equivalents that matches the velocity.
 
-    It defaults to the number of members entered, the common case where
-    every member works full time, and its question names the velocity.
+    It defaults to the sum of the members' full-time equivalents, rounded
+    to hide floating-point noise, and starts on the stored sum when there
+    is one. Its question names the velocity. The sum must be positive, so
+    a team without members must be given one.
     """
-    default = seed if seed is not None else float(member_count)
+    default = round(sum(member.fte for member in members), 6)
     question = ('Sum of full-time equivalents in this team for the velocity '
                 f'of {velocity:g}')
     values = nav.ask_form('Configure the team full-time-equivalent sum.',
                           [number_field('sum_fte', question, default=default)],
-                          seed=FormResult({'sum_fte': default}))
+                          _sum_fte_rule, seed=FormResult({'sum_fte': seed}))
     return values.number('sum_fte')
 
 
-def _build_aliases(nav: _Navigator, count: int, seq: list[str]) -> list[str]:
-    """Collect ``count`` team aliases, pre-filled from the seed aliases."""
-    def build(seed: Optional[str]) -> str:
-        """Ask one team alias, pre-filled from a seed alias."""
-        return nav.ask_text('Team alias', seed=seed)
-    return nav.counted(count, seq, build)
+def _sum_fte_rule(values: FormResult) -> tuple[Optional[str], set[str]]:
+    """Reject a sum of full-time equivalents that is not positive."""
+    total = values.raw('sum_fte')
+    if isinstance(total, float) and total <= 0.0:
+        return 'The sum of full-time equivalents must be positive.', set()
+    return None, set()
 
 
-def _build_members(nav: _Navigator, person_names: list[str], count: int,
+def _build_aliases(nav: _Navigator, seq: list[str]) -> list[str]:
+    """Ask the team aliases on a matrix, pre-filled from the seed aliases."""
+    matrix = ListMatrix(_ALIASES_QUESTION, [text_field('alias', 'Team alias')],
+                        0, _MAX_ALIASES, unique_rule('alias', 'alias'))
+    rows = nav.ask_matrix(matrix,
+                          seed=[FormResult({'alias': alias}) for alias in seq])
+    return [row.text('alias') for row in rows]
+
+
+def _build_members(nav: _Navigator, person_names: list[str],
                    seq: list[Membership]) -> list[Membership]:
-    """Collect ``count`` memberships of distinct persons, seeded when known.
+    """Ask the team members on a matrix, then their FTE exceptions.
 
-    A person joins a team at most once, so each membership is chosen from
-    the persons not yet members of this team; the count is capped at the
-    number of persons on the team form.
+    Nothing is asked when there is no person to choose, and the
+    full-time-equivalent exceptions are not asked when the team has no
+    members. A person joins a team at most once.
     """
-    available = list(person_names)
-
-    def build(seed: Optional[Membership]) -> Membership:
-        """Ask one membership from the remaining persons, then reserve it."""
-        member = _ask_membership(nav, available, seed)
-        available.remove(member.person_name)
-        return member
-    return nav.counted(count, seq, build)
-
-
-def _membership_fields(person_names: list[str]) -> list[FormField]:
-    """Return the fields of the one-screen team membership form."""
-    return [
-        choice_field('person', 'Select the person:', person_names),
-        number_field('fte', 'Full-time equivalent in this team', default=1.0,
-                     minimum=0.0, maximum=1.0),
-        opt_date_field('start', 'Membership start date'),
-        opt_date_field('end', 'Membership end date'),
-        int_field('n_fte', 'Number of full-time-equivalent exceptions',
-                  default=0, minimum=0)]
+    if not person_names:
+        return []
+    rows = nav.ask_matrix(_members_matrix(person_names),
+                          seed=[_member_row(member) for member in seq])
+    if not rows:
+        return []
+    names = [row.text('person') for row in rows]
+    exceptions = _build_fte_exceptions(nav, names, seq)
+    return [_membership_from(row, exceptions) for row in rows]
 
 
-def _member_seed(member: Optional[Membership]) -> Optional[FormResult]:
-    """Return the membership form values from a membership."""
-    if member is None:
-        return None
+def _members_matrix(person_names: list[str]) -> ListMatrix:
+    """Return the matrix of team members, at most one row per person."""
+    columns = [
+        choice_field('person', 'Person', person_names),
+        _fte_field(),
+        opt_date_field('start', 'Start date',
+                       help_text='First day in the team, blank if always.'),
+        opt_date_field('end', 'End date',
+                       help_text='Last day in the team, blank if always.')]
+    rule = all_rules(unique_rule('person', 'person'), each_row(_period_rule))
+    return ListMatrix(_MEMBERS_QUESTION, columns, 0, len(person_names), rule)
+
+
+def _fte_field() -> FormField:
+    """Return the full-time-equivalent column of a member or exception."""
+    return number_field('fte', 'Full-time equivalent', default=1.0,
+                        minimum=0.0, maximum=1.0)
+
+
+def _member_row(member: Membership) -> FormResult:
+    """Return the members matrix row of a stored membership."""
     return FormResult({'person': member.person_name, 'fte': member.fte,
-                       'start': member.start_date, 'end': member.end_date,
-                       'n_fte': len(member.fte_exceptions)})
+                       'start': member.start_date, 'end': member.end_date})
 
 
-def _ask_membership(nav: _Navigator, person_names: list[str],
-                    seed: Optional[Membership] = None) -> Membership:
-    """Ask a membership and its FTE-exception count, then the exceptions.
+def _membership_from(row: FormResult,
+                     exceptions: dict[str, list[FteException]]) -> Membership:
+    """Return the membership of one members matrix row."""
+    person = row.text('person')
+    return Membership(person_name=person, fte=row.number('fte'),
+                      start_date=row.opt_day('start'),
+                      end_date=row.opt_day('end'),
+                      fte_exceptions=exceptions.get(person, []))
 
-    The person, full-time equivalent, dates and the number of FTE
-    exceptions are one form; each FTE exception period is then a separate
-    form.
+
+def _build_fte_exceptions(nav: _Navigator, names: list[str],
+                          seq: list[Membership]
+                          ) -> dict[str, list[FteException]]:
+    """Ask the FTE exceptions of all members on one matrix, by member.
+
+    The rows of a member keep their order, so each membership gets its
+    exceptions in the order they were entered.
     """
-    values = nav.ask_form('Configure the team membership.',
-                          _membership_fields(person_names), _period_rule,
-                          seed=_member_seed(seed))
-    seq = seed.fte_exceptions if seed else []
-    fte_exceptions = nav.counted(values.whole('n_fte'), seq,
-                                 partial(_ask_fte_exception, nav))
-    return Membership(person_name=values.text('person'),
-                      fte=values.number('fte'),
-                      start_date=values.opt_day('start'),
-                      end_date=values.opt_day('end'),
-                      fte_exceptions=fte_exceptions)
+    seed = [_fte_row(member.person_name, exc)
+            for member in seq for exc in member.fte_exceptions]
+    rows = nav.ask_matrix(_fte_matrix(names), seed=seed)
+    grouped: dict[str, list[FteException]] = {}
+    for row in rows:
+        grouped.setdefault(row.text('member'), []).append(_fte_from(row))
+    return grouped
 
 
-def _fte_exception_fields() -> list[FormField]:
-    """Return the fields of the one-screen full-time-equivalent form."""
-    return [
-        date_field('start', 'Exception start date'),
-        date_field('end', 'Exception end date'),
-        number_field('fte', 'Full-time equivalent during the period',
-                     default=1.0, minimum=0.0, maximum=1.0)]
+def _fte_matrix(names: list[str]) -> ListMatrix:
+    """Return the matrix of full-time-equivalent exceptions of a team."""
+    columns = [
+        choice_field('member', 'Member', names),
+        date_field('start', 'Start date'),
+        date_field('end', 'End date'),
+        _fte_field()]
+    return ListMatrix(_FTE_QUESTION, columns, 0, _MAX_PERIODS,
+                      each_row(_period_rule))
 
 
-def _fte_seed(exc: Optional[FteException]) -> Optional[FormResult]:
-    """Return the full-time-equivalent exception form values."""
-    if exc is None:
-        return None
-    return FormResult({'start': exc.start_date, 'end': exc.end_date,
-                       'fte': exc.fte})
+def _fte_row(person: str, exc: FteException) -> FormResult:
+    """Return the FTE exceptions matrix row of a stored exception."""
+    return FormResult({'member': person, 'start': exc.start_date,
+                       'end': exc.end_date, 'fte': exc.fte})
 
 
-def _ask_fte_exception(nav: _Navigator,
-                       seed: Optional[FteException] = None) -> FteException:
-    """Ask for one full-time-equivalent exception period on a single form."""
-    values = nav.ask_form('Configure the full-time-equivalent exception.',
-                          _fte_exception_fields(), _period_rule,
-                          seed=_fte_seed(seed))
-    return FteException(start_date=values.day('start'),
-                        end_date=values.day('end'), fte=values.number('fte'))
+def _fte_from(row: FormResult) -> FteException:
+    """Return the FTE exception of one FTE exceptions matrix row."""
+    return FteException(start_date=row.day('start'), end_date=row.day('end'),
+                        fte=row.number('fte'))
