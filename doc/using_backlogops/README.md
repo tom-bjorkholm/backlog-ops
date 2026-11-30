@@ -37,7 +37,10 @@ On Microsoft Windows:
 pip install --upgrade backlogops backlogops-cli backlogops-gui
 ```
 
-The GUI needs Tk 9.0.2 or newer for full functionality.
+The GUI needs Tk 9.0.2 or newer for full functionality. On macOS 27 and
+later it needs Tk 9.0.5 or newer, as an older Tk is likely to hang
+there. Tk comes with Python, so install a newer Python to get a newer
+Tk.
 
 ## Running the tools
 

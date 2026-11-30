@@ -1139,6 +1139,7 @@
 * [backlogops.wizard\_helpers](#backlogops.wizard_helpers)
   * [\_read\_text](#backlogops.wizard_helpers._read_text)
   * [\_read\_int](#backlogops.wizard_helpers._read_int)
+  * [\_clamp](#backlogops.wizard_helpers._clamp)
   * [\_read\_preset\_name](#backlogops.wizard_helpers._read_preset_name)
   * [\_read\_tableio](#backlogops.wizard_helpers._read_tableio)
   * [\_MAX\_EXTRA\_COLUMNS](#backlogops.wizard_helpers._MAX_EXTRA_COLUMNS)
@@ -4909,7 +4910,7 @@ def ask_text(question: str,
              seed: Optional[str] = None) -> str
 ```
 
-Ask for text, pre-filled from a seed or the given default.
+Ask for text, starting on a seed or else on the given default.
 
 <a id="backlogops.wizard_navigator._Navigator.ask_int"></a>
 
@@ -17085,7 +17086,10 @@ Return a copy of a field whose ask starts on a seed value.
 def _reseed_ask(ask: AskField, value: object) -> AskField
 ```
 
-Return a copy of an ask field with its default set from a value.
+Return a copy of an ask field that starts on a value.
+
+The value becomes the start value, so the field keeps its own default
+for an empty answer, and a nullable field can still be emptied.
 
 <a id="backlogops.wizard_forms._reseed_typed"></a>
 
@@ -17105,7 +17109,7 @@ Return ask reseeded for the value-typed fields, else unchanged.
 def _clamped_int(value: int, ask: AskIntField) -> int
 ```
 
-Return an integer default clamped into the field's inclusive bounds.
+Return an integer clamped into the field's inclusive bounds.
 
 A remembered count seeded above a now-smaller maximum, such as a
 member count above the current number of persons, is offered at the
@@ -17136,9 +17140,10 @@ derived value to another field after each change, ignored on submit so
 the caller must still apply the same default itself. A bridge that
 validates on submit returns only valid answers; a plain console bridge
 may return an invalid form, which is re-asked with the blocking message
-shown. When a ``seed`` result is given each field starts pre-filled with
-its seed value, so a re-asked or default-driven form opens on the earlier
-answers; sensitive fields keep no default and are always asked afresh.
+shown. When a ``seed`` result is given each field starts on its seed
+value, so a re-asked or default-driven form opens on the earlier answers,
+while an emptied field still gives the field's own default; sensitive
+fields get no start value and are always asked afresh.
 
 <a id="backlogops.wizard_forms._values_of"></a>
 
@@ -17160,7 +17165,7 @@ def _validate(
     fields: Sequence[FormField],
     rule: Callable[[FormResult], tuple[Optional[str], set[str]]],
     answers: list[AnswerField],
-    changed: int,
+    changed: Optional[int],
     prefill: Callable[[FormResult, str],
                       list[tuple[str, PrefillValueType]]] = _no_prefill
 ) -> PartFormValidationResult
@@ -17168,18 +17173,24 @@ def _validate(
 
 Run the rule, the field checks and the prefill into one result.
 
+changed is the index of the field the user changed last, or None when
+the whole form is evaluated, such as when it is first shown or
+submitted.
+
 <a id="backlogops.wizard_forms._prefills"></a>
 
 #### \_prefills
 
 ```python
 def _prefills(
-    fields: Sequence[FormField], values: FormResult, changed: int,
+    fields: Sequence[FormField], values: FormResult, changed: Optional[int],
     prefill: Callable[[FormResult, str], list[tuple[str, PrefillValueType]]]
 ) -> PrefillValues
 ```
 
 Translate the prefill callback's key requests into row indexes.
+
+Only a change offers prefills, so with no changed field there are none.
 
 <a id="backlogops.wizard_forms._field_errors"></a>
 
@@ -17201,7 +17212,7 @@ every field at once makes clear which field the message refers to.
 
 ```python
 def _message(errors: dict[int, str], rule_message: Optional[str],
-             changed: int) -> str
+             changed: Optional[int]) -> str
 ```
 
 Return the most relevant message to show below the form.
@@ -18972,30 +18983,50 @@ stored.
 #### \_read\_text
 
 ```python
-def _read_text(ui: WizardUiBridge, question: str, default: Optional[str],
-               allow_empty: bool) -> str
+def _read_text(ui: WizardUiBridge,
+               question: str,
+               default: Optional[str],
+               allow_empty: bool,
+               start: Optional[str] = None) -> str
 ```
 
 Ask for a text value with an optional default and re-ask on empty.
 
-The bridge shows the default and returns it for an empty answer, so a
-None answer means there was no default and an empty entry. That is
-accepted when allow_empty is set, otherwise the question is re-asked.
+The input starts on start (such as an earlier answer), else on the
+default. An empty answer gives the default, or the empty string when
+there is none. An empty result is accepted when allow_empty is set,
+otherwise the question is re-asked.
 
 <a id="backlogops.wizard_helpers._read_int"></a>
 
 #### \_read\_int
 
 ```python
-def _read_int(ui: WizardUiBridge, question: str, default: int, minimum: int,
-              maximum: Optional[int]) -> int
+def _read_int(ui: WizardUiBridge,
+              question: str,
+              default: int,
+              minimum: int,
+              maximum: Optional[int],
+              *,
+              start: Optional[int] = None) -> int
 ```
 
 Ask for a whole number within the given bounds.
 
-The default is clamped into the bounds so a remembered count above a
-now-smaller maximum is offered at the maximum. The bridge shows the
-default, pre-fills it where it can, and returns it for an empty answer.
+The input starts on start (such as an earlier answer), else on the
+default, and an empty answer gives the default. Both are clamped into
+the bounds so a remembered count above a now-smaller maximum is
+offered at the maximum.
+
+<a id="backlogops.wizard_helpers._clamp"></a>
+
+#### \_clamp
+
+```python
+def _clamp(value: int, minimum: int, maximum: Optional[int]) -> int
+```
+
+Return value clamped into the inclusive bounds.
 
 <a id="backlogops.wizard_helpers._read_preset_name"></a>
 
@@ -19005,13 +19036,13 @@ default, pre-fills it where it can, and returns it for an empty answer.
 def _read_preset_name(ui: WizardUiBridge,
                       question: str,
                       used: set[str],
-                      default: Optional[str] = None) -> str
+                      start: Optional[str] = None) -> str
 ```
 
 Ask for a preset name of letters and digits that is unused.
 
-An optional default is shown, pre-filled where the bridge can, and
-used for an empty answer, so a re-asked preset keeps its earlier name.
+The input starts on an optional start name, so a re-asked preset
+keeps its earlier name unless the user changes it.
 
 <a id="backlogops.wizard_helpers._read_tableio"></a>
 

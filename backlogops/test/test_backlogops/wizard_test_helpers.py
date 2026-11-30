@@ -13,9 +13,8 @@ queued raw tables so the whole-table re-ask paths can be exercised.
 # MIT License
 
 import io
-from typing import Optional, Sequence, TextIO
-from wizard_ui_bridge import TableCell, TableColumn, WizardUiBridge, \
-    WizardUiBridgeConsole
+from typing import Optional, Sequence
+from wizard_ui_bridge import TableCell, TableColumn, WizardUiBridgeConsole
 from backlogops.available_teams import AvailableTeams
 from backlogops.backlog_ops_config import BacklogOpsConfig
 from backlogops.backlog_ops_wizard import (
@@ -101,19 +100,20 @@ def teams_stdout(answers: list[str]) -> str:
     return stdout.getvalue()
 
 
-class TableScript(WizardUiBridge):
+class TableScript(WizardUiBridgeConsole):
     """A bridge that returns queued raw tables for each ask_table call.
 
     It hands the wizard an invalid table first and a valid one next,
     which the real console bridge's per-cell checks never produce, so the
-    whole-table re-ask path of the read helpers can be exercised.
+    whole-table re-ask path of the read helpers can be exercised. Any
+    other question reads from an empty input and fails with EOFError.
     """
 
     def __init__(self, tables: list[list[list[Optional[str]]]]) -> None:
-        """Store the tables to return in order and a diagnostics sink."""
+        """Store the tables to return in order, with empty console I/O."""
+        super().__init__(io.StringIO(), io.StringIO(), io.StringIO())
         self._tables = tables
         self._index = 0
-        self._errors = io.StringIO()
         self.seen: list[list[list[TableCell]]] = []
 
     def ask_table(self, columns: Sequence[TableColumn],
@@ -125,44 +125,3 @@ class TableScript(WizardUiBridge):
         table = self._tables[self._index]
         self._index += 1
         return table
-
-    def error_file(self) -> TextIO:
-        """Return the diagnostics stream used for level validation."""
-        return self._errors
-
-    def show(self, message: str) -> None:
-        """Ignore any message shown while a table is being re-asked."""
-        _ = message
-
-    def ask_choice(self, question: str, *, choices: Sequence[str],
-                   default: Optional[str] = None,
-                   re_ask_reason: Optional[str] = None) -> str:
-        """Abstract in base class, but not used in these tests."""
-        _ = (question, choices, default, re_ask_reason)
-        assert False, "ask_choice not used in these tests"
-        return ''  # pylint: disable=unreachable
-
-    # pylint: disable-next=too-many-arguments
-    def ask_multi(self, question: str, *, choices: Sequence[str],
-                  default: Optional[Sequence[str]] = None, min_select: int = 0,
-                  max_select: Optional[int] = None,
-                  re_ask_reason: Optional[str] = None) -> list[str]:
-        """Abstract in base class, but not used in these tests."""
-        _ = (question, choices, default, min_select, max_select, re_ask_reason)
-        assert False, "ask_multi not used in these tests"
-        return []  # pylint: disable=unreachable
-
-    def ask_text(self, question: str, re_ask_reason: Optional[str] = None,
-                 nullable: bool = False, *, default: Optional[str] = None,
-                 sensitive: bool = False) -> Optional[str]:
-        """Abstract in base class, but not used in these tests."""
-        _ = (question, re_ask_reason, nullable, default, sensitive)
-        assert False, "ask_text not used in these tests"
-        return ''  # pylint: disable=unreachable
-
-    def ask_yes_no(self, question: str, default: bool,
-                   re_ask_reason: Optional[str] = None) -> bool:
-        """Abstract in base class, but not used in these tests."""
-        _ = (question, default, re_ask_reason)
-        assert False, "ask_yes_no not used in these tests"
-        return False  # pylint: disable=unreachable

@@ -164,10 +164,10 @@ class _Navigator:
 
     def ask_text(self, question: str, *, default: Optional[str] = None,
                  allow_empty: bool = False, seed: Optional[str] = None) -> str:
-        """Ask for text, pre-filled from a seed or the given default."""
+        """Ask for text, starting on a seed or else on the given default."""
         def ask(sd: object, _bw: bool) -> object:
-            pre = sd if isinstance(sd, str) else default
-            return _read_text(self._ui, question, pre, allow_empty)
+            start = sd if isinstance(sd, str) else None
+            return _read_text(self._ui, question, default, allow_empty, start)
         result = self._ask(ask, seed)
         assert isinstance(result, str)
         return result
@@ -177,9 +177,10 @@ class _Navigator:
                 seed: Optional[int] = None) -> int:
         """Ask for a whole number within the given bounds, pre-filled."""
         def ask(sd: object, _bw: bool) -> object:
-            pre = sd if isinstance(sd, int) and not isinstance(sd, bool) \
-                else default
-            return _read_int(self._ui, question, pre, minimum, maximum)
+            start = sd if isinstance(sd, int) and not isinstance(sd, bool) \
+                else None
+            return _read_int(self._ui, question, default, minimum, maximum,
+                             start=start)
         result = self._ask(ask, seed)
         assert isinstance(result, int)
         return result
@@ -229,8 +230,9 @@ class _Navigator:
                    seed: Optional[str] = None) -> str:
         """Ask the user to pick one of choices, pre-filled from a seed."""
         def ask(sd: object, _bw: bool) -> object:
-            pre = sd if isinstance(sd, str) and sd in choices else default
-            return self._ui.ask_choice(question, choices=choices, default=pre)
+            start = sd if isinstance(sd, str) and sd in choices else None
+            return self._ui.ask_choice(question, choices=choices,
+                                       default=default, start_value=start)
         result = self._ask(ask, seed)
         assert isinstance(result, str)
         return result
@@ -255,8 +257,8 @@ class _Navigator:
                         seed: Optional[str] = None) -> str:
         """Ask for an unused letters-and-digits name, pre-filled."""
         def ask(sd: object, _bw: bool) -> object:
-            pre = sd if isinstance(sd, str) else None
-            return _read_preset_name(self._ui, question, used, pre)
+            start = sd if isinstance(sd, str) else None
+            return _read_preset_name(self._ui, question, used, start)
         result = self._ask(ask, seed)
         assert isinstance(result, str)
         return result

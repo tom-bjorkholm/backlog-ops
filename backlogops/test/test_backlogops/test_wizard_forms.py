@@ -349,18 +349,38 @@ def test_seed_none_keeps() -> None:
     assert _seed_field(field, None) is field
 
 
-def test_seed_field_yes_no() -> None:
-    """Test a yes/no field is reseeded with its stored boolean default."""
-    ask = _seed_field(wf.yes_no_field('g', 'Gate?', False), True).ask
-    assert isinstance(ask, AskYesNoField)
-    assert ask.default is True
+@pytest.mark.parametrize('field, value', [
+    (wf.yes_no_field('g', 'Gate?', False), True),
+    (wf.int_field('i', 'Count', default=1, maximum=9), 5),
+    (wf.number_field('n', 'Rate', default=1.0), 2.5),
+    (wf.date_field('d', 'Day'), date(2026, 7, 24)),
+    (wf.choice_field('c', 'Pick', ['a', 'b'], default='a'), 'b'),
+    (wf.opt_text_field('t', 'Text'), 'seed')])
+def test_seed_start_value(field: FormField, value: object) -> None:
+    """Test a seed becomes the start value and keeps the field default."""
+    ask = _seed_field(field, value).ask
+    assert isinstance(ask, (AskYesNoField, AskIntField, AskFloatField,
+                            AskDateField, AskChoiceField, AskTextField))
+    assert isinstance(field.ask, type(ask))
+    assert (ask.start_value, ask.default) == (value, field.ask.default)
 
 
-def test_seed_field_date() -> None:
-    """Test a date field is reseeded with its stored date default."""
-    ask = _seed_field(wf.date_field('d', 'Day'), date(2026, 7, 24)).ask
-    assert isinstance(ask, AskDateField)
-    assert ask.default == date(2026, 7, 24)
+def test_seed_path_start() -> None:
+    """Test a path seed becomes the start value and keeps no default."""
+    field = wf.path_field('p', 'File', kind=WizardPathKind.FILE)
+    ask = _seed_field(field, '/tmp/seed.txt').ask
+    assert isinstance(ask, AskPathField)
+    options = ask.path_options
+    assert (options.start_value, options.default) == \
+        (Path('/tmp/seed.txt'), None)
+
+
+def test_seed_text_empties() -> None:
+    """Test an emptied seeded optional text gives None, not the seed."""
+    fields = [wf.opt_text_field('t', 'Text')]
+    result = wf.run_form(_console([':e']), 'Form', fields,
+                         seed=FormResult({'t': 'seed'}))
+    assert result.raw('t') is None
 
 
 def test_int_seed_no_min() -> None:

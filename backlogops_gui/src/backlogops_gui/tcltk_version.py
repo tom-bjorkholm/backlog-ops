@@ -6,6 +6,8 @@
 
 import tkinter as tk
 from typing import Optional
+from wizard_tk_bridge.tk_version import MIN_TK_ON_MACOS_27, \
+    warn_if_bad_tk_version
 
 
 MIN_TCLTK_VERSION = (9, 0, 2)
@@ -61,3 +63,20 @@ def check_tcltk_version(root: tk.Tk) -> Optional[str]:
     except (RuntimeError, tk.TclError) as error:
         return _bad_version_warning(str(error))
     return warning_for_version(str(version_value))
+
+
+def check_tk_for_os(root: tk.Tk) -> Optional[str]:
+    """Return a warning if Tk is too old for the operating system.
+
+    Tk older than 9.0.5 is likely to hang on macOS 27 and later, in menus
+    and button presses; see wizard_tk_bridge.tk_version. The check writes
+    the warning to stderr and marks it as given, so a wizard opened later
+    does not repeat it in a pop-up of its own.
+    """
+    if not warn_if_bad_tk_version(root, pop_up=False):
+        return None
+    minimum = '.'.join(str(number) for number in MIN_TK_ON_MACOS_27)
+    return (f'This application uses Tk {root.getvar("tk_patchLevel")}, '
+            'which is likely to hang on this version of macOS. Tk '
+            f'{minimum} or newer is needed. Tk comes with Python, so install '
+            'a newer Python, for example from python.org, to get a newer Tk.')

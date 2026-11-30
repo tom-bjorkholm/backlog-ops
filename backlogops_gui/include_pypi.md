@@ -9,7 +9,10 @@ The Graphical user interface is based on
 [Tkinter](https://docs.python.org/3/library/tkinter.html). Tkinter
 is based on [Tcl/Tk](https://en.wikipedia.org/wiki/Tk_(software)).
 
-For full functionality you need Tk version 9.0.2 or newer.
+For full functionality you need Tk version 9.0.2 or newer. On macOS 27
+and later you need Tk version 9.0.5 or newer, as an older Tk is likely
+to hang there. Tk comes with Python, so install a newer Python to get
+a newer Tk.
 
 ## First startup
 

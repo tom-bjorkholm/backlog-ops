@@ -8,6 +8,7 @@ import tkinter
 import gc
 from typing import Iterator
 import pytest
+from wizard_tk_bridge.old_tk_pytest import register_old_tk, skip_on_old_tk
 
 
 def tk_description() -> str:
@@ -35,11 +36,27 @@ def pytest_report_header() -> str:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Register custom pytest markers for backlogops_gui tests."""
+    """Register custom pytest markers for backlogops_gui tests.
+
+    Besides focus_sensitive this registers hangs_on_old_tk, for a test
+    known to hang on a Tk too old for the operating system (Tk older than
+    9.0.5 on macOS 27 and later).
+    """
     config.addinivalue_line(
         'markers',
         'focus_sensitive: test requires a focused window and unlocked '
         'display; run manually under controlled conditions')
+    register_old_tk(config)
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a hangs_on_old_tk test when Tk is too old for the system.
+
+    The first call also warns about a too old Tk on stderr only, so that
+    no wizard bridge or application built by a test blocks the run with
+    the warning pop-up.
+    """
+    skip_on_old_tk(item)
 
 
 @pytest.fixture(autouse=True, scope='module')

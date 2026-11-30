@@ -67,7 +67,8 @@ from backlogops_gui.log_buffer import LogBuffer
 from backlogops_gui._migrate_warn import GuiMigrateWarnHook, \
     GuiPresetMigrateWarnHook
 from backlogops_gui.python_version import check_python_version
-from backlogops_gui.tcltk_version import check_tcltk_version
+from backlogops_gui.tcltk_version import check_tcltk_version, \
+    check_tk_for_os
 
 APP_TITLE = 'Backlog operations GUI'
 WRAP_LENGTH = 520
@@ -709,6 +710,7 @@ class BacklogApp:
         tk.Label(self.root, text=INSTRUCTIONS, wraplength=WRAP_LENGTH,
                  justify='left').pack(anchor='w', padx=12)
         self._add_warning(check_tcltk_version(self.root))
+        self._add_warning(check_tk_for_os(self.root))
         self._add_warning(check_python_version())
         self._status = tk.StringVar(self.root, self._status_text())
         tk.Label(self.root, textvariable=self._status).pack(anchor='w',

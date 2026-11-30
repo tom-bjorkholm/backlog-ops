@@ -152,14 +152,18 @@ def _seed_field(field: FormField, value: object) -> FormField:
 
 
 def _reseed_ask(ask: AskField, value: object) -> AskField:
-    """Return a copy of an ask field with its default set from a value."""
+    """Return a copy of an ask field that starts on a value.
+
+    The value becomes the start value, so the field keeps its own default
+    for an empty answer, and a nullable field can still be emptied.
+    """
     if isinstance(ask, AskYesNoField):
-        return replace(ask, default=bool(value))
+        return replace(ask, start_value=bool(value))
     if isinstance(ask, AskIntField) and isinstance(value, int) \
             and not isinstance(value, bool):
-        return replace(ask, default=_clamped_int(value, ask))
+        return replace(ask, start_value=_clamped_int(value, ask))
     if isinstance(ask, AskPathField) and isinstance(value, str) and value:
-        options = replace(ask.path_options, default=Path(value))
+        options = replace(ask.path_options, start_value=Path(value))
         return replace(ask, path_options=options)
     return _reseed_typed(ask, value)
 
@@ -167,20 +171,20 @@ def _reseed_ask(ask: AskField, value: object) -> AskField:
 def _reseed_typed(ask: AskField, value: object) -> AskField:
     """Return ask reseeded for the value-typed fields, else unchanged."""
     if isinstance(ask, AskFloatField) and isinstance(value, float):
-        return replace(ask, default=value)
+        return replace(ask, start_value=value)
     if isinstance(ask, AskDateField) and isinstance(value, date):
-        return replace(ask, default=value)
+        return replace(ask, start_value=value)
     if isinstance(ask, AskChoiceField) and isinstance(value, str) \
             and value in ask.choices:
-        return replace(ask, default=value)
+        return replace(ask, start_value=value)
     if isinstance(ask, AskTextField) and not ask.sensitive \
             and isinstance(value, str):
-        return replace(ask, default=value)
+        return replace(ask, start_value=value)
     return ask
 
 
 def _clamped_int(value: int, ask: AskIntField) -> int:
-    """Return an integer default clamped into the field's inclusive bounds.
+    """Return an integer clamped into the field's inclusive bounds.
 
     A remembered count seeded above a now-smaller maximum, such as a
     member count above the current number of persons, is offered at the
@@ -210,22 +214,23 @@ def run_form(bridge: WizardUiBridge, question: str,
     the caller must still apply the same default itself. A bridge that
     validates on submit returns only valid answers; a plain console bridge
     may return an invalid form, which is re-asked with the blocking message
-    shown. When a ``seed`` result is given each field starts pre-filled with
-    its seed value, so a re-asked or default-driven form opens on the earlier
-    answers; sensitive fields keep no default and are always asked afresh.
+    shown. When a ``seed`` result is given each field starts on its seed
+    value, so a re-asked or default-driven form opens on the earlier answers,
+    while an emptied field still gives the field's own default; sensitive
+    fields get no start value and are always asked afresh.
     """
     fields = _seeded_fields(fields, seed)
     asks = [field.ask for field in fields]
 
     def validate(answers: Sequence[AnswerField],
-                 changed: int) -> PartFormValidationResult:
+                 changed: Optional[int]) -> PartFormValidationResult:
         """Validate the current answers for the bridge's live feedback."""
         return _validate(fields, rule, list(answers), changed, prefill)
     reason: Optional[str] = None
     while True:
         answers = list(bridge.ask_form(question, asks, re_ask_reason=reason,
-                                       partial_validator=validate))
-        outcome = _validate(fields, rule, answers, len(fields) - 1)
+                                       live_validator=validate))
+        outcome = _validate(fields, rule, answers, None)
         if outcome.is_valid:
             return FormResult(_values_of(fields, answers))
         reason = outcome.message or _INVALID_FORM
@@ -240,11 +245,16 @@ def _values_of(fields: Sequence[FormField],
 
 def _validate(fields: Sequence[FormField],
               rule: Callable[[FormResult], tuple[Optional[str], set[str]]],
-              answers: list[AnswerField], changed: int,
+              answers: list[AnswerField], changed: Optional[int],
               prefill: Callable[[FormResult, str],
                                 list[tuple[str, PrefillValueType]]]
               = _no_prefill) -> PartFormValidationResult:
-    """Run the rule, the field checks and the prefill into one result."""
+    """Run the rule, the field checks and the prefill into one result.
+
+    changed is the index of the field the user changed last, or None when
+    the whole form is evaluated, such as when it is first shown or
+    submitted.
+    """
     values = FormResult(_values_of(fields, answers))
     message, disabled_keys = rule(values)
     errors = _field_errors(fields, answers, disabled_keys)
@@ -256,11 +266,17 @@ def _validate(fields: Sequence[FormField],
                                     disabled, prefills)
 
 
-def _prefills(fields: Sequence[FormField], values: FormResult, changed: int,
+def _prefills(fields: Sequence[FormField], values: FormResult,
+              changed: Optional[int],
               prefill: Callable[[FormResult, str],
                                 list[tuple[str, PrefillValueType]]]
               ) -> PrefillValues:
-    """Translate the prefill callback's key requests into row indexes."""
+    """Translate the prefill callback's key requests into row indexes.
+
+    Only a change offers prefills, so with no changed field there are none.
+    """
+    if changed is None:
+        return ()
     index_of = {field.key: index for index, field in enumerate(fields)}
     return tuple((index_of[key], value)
                  for key, value in prefill(values, fields[changed].key))
@@ -284,7 +300,7 @@ def _field_errors(fields: Sequence[FormField], answers: list[AnswerField],
 
 
 def _message(errors: dict[int, str], rule_message: Optional[str],
-             changed: int) -> str:
+             changed: Optional[int]) -> str:
     """Return the most relevant message to show below the form."""
     if changed in errors:
         return errors[changed]

@@ -9313,9 +9313,10 @@ derived value to another field after each change, ignored on submit so
 the caller must still apply the same default itself. A bridge that
 validates on submit returns only valid answers; a plain console bridge
 may return an invalid form, which is re-asked with the blocking message
-shown. When a ``seed`` result is given each field starts pre-filled with
-its seed value, so a re-asked or default-driven form opens on the earlier
-answers; sensitive fields keep no default and are always asked afresh.
+shown. When a ``seed`` result is given each field starts on its seed
+value, so a re-asked or default-driven form opens on the earlier answers,
+while an emptied field still gives the field's own default; sensitive
+fields get no start value and are always asked afresh.
 
 <a id="backlogops.wizard_forms.name_error"></a>
 

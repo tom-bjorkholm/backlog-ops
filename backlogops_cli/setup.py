@@ -16,7 +16,7 @@ setup(
   install_requires=[
     'argcomplete >= 3.7.2',
     'backlogops >= 1.6.1',
-    'wizard-ui-bridge[textual] >= 1.5',
+    'wizard-ui-bridge[textual] >= 1.6',
     'edit-cfg-json-textual >= 1.1.0',
     'versionreporter >= 0.5'
   ]

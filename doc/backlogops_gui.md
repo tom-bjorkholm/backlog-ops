@@ -141,6 +141,7 @@
 * [backlogops\_gui.tcltk\_version](#backlogops_gui.tcltk_version)
   * [warning\_for\_version](#backlogops_gui.tcltk_version.warning_for_version)
   * [check\_tcltk\_version](#backlogops_gui.tcltk_version.check_tcltk_version)
+  * [check\_tk\_for\_os](#backlogops_gui.tcltk_version.check_tk_for_os)
 * [backlogops\_gui.jira\_read](#backlogops_gui.jira_read)
   * [JiraReader](#backlogops_gui.jira_read.JiraReader)
     * [read\_backlog](#backlogops_gui.jira_read.JiraReader.read_backlog)
@@ -1830,6 +1831,21 @@ def check_tcltk_version(root: tk.Tk) -> Optional[str]
 ```
 
 Return a warning if the running Tcl/Tk version may be unsuitable.
+
+<a id="backlogops_gui.tcltk_version.check_tk_for_os"></a>
+
+#### check\_tk\_for\_os
+
+```python
+def check_tk_for_os(root: tk.Tk) -> Optional[str]
+```
+
+Return a warning if Tk is too old for the operating system.
+
+Tk older than 9.0.5 is likely to hang on macOS 27 and later, in menus
+and button presses; see wizard_tk_bridge.tk_version. The check writes
+the warning to stderr and marks it as given, so a wizard opened later
+does not repeat it in a pop-up of its own.
 
 <a id="backlogops_gui.jira_read"></a>
 

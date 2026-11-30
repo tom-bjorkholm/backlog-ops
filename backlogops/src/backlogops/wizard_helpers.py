@@ -35,49 +35,59 @@ from backlogops.table_rows import BACKLOG_FIELDS, LEVEL_COLUMN, \
 
 
 def _read_text(ui: WizardUiBridge, question: str, default: Optional[str],
-               allow_empty: bool) -> str:
+               allow_empty: bool, start: Optional[str] = None) -> str:
     """Ask for a text value with an optional default and re-ask on empty.
 
-    The bridge shows the default and returns it for an empty answer, so a
-    None answer means there was no default and an empty entry. That is
-    accepted when allow_empty is set, otherwise the question is re-asked.
+    The input starts on start (such as an earlier answer), else on the
+    default. An empty answer gives the default, or the empty string when
+    there is none. An empty result is accepted when allow_empty is set,
+    otherwise the question is re-asked.
     """
     reason: Optional[str] = None
     while True:
-        answer = ui.ask_text(question, reason, nullable=True, default=default)
-        if answer is not None:
+        answer = ui.ask_text(question, reason, default=default,
+                             start_value=start)
+        assert isinstance(answer, str)  # Not nullable, so never None.
+        if answer or allow_empty:
             return answer
-        if allow_empty:
-            return ''
         reason = 'Please enter a non-empty value.'
 
 
+# pylint: disable-next=too-many-arguments
 def _read_int(ui: WizardUiBridge, question: str, default: int, minimum: int,
-              maximum: Optional[int]) -> int:
+              maximum: Optional[int], *, start: Optional[int] = None) -> int:
     """Ask for a whole number within the given bounds.
 
-    The default is clamped into the bounds so a remembered count above a
-    now-smaller maximum is offered at the maximum. The bridge shows the
-    default, pre-fills it where it can, and returns it for an empty answer.
+    The input starts on start (such as an earlier answer), else on the
+    default, and an empty answer gives the default. Both are clamped into
+    the bounds so a remembered count above a now-smaller maximum is
+    offered at the maximum.
     """
-    lower = max(default, minimum)
-    shown = lower if maximum is None else min(lower, maximum)
     answer = ui.ask_int(question, min_value=minimum, max_value=maximum,
-                        default=shown)
+                        default=_clamp(default, minimum, maximum),
+                        start_value=None if start is None
+                        else _clamp(start, minimum, maximum))
     assert answer is not None
     return answer
 
 
+def _clamp(value: int, minimum: int, maximum: Optional[int]) -> int:
+    """Return value clamped into the inclusive bounds."""
+    lower = max(value, minimum)
+    return lower if maximum is None else min(lower, maximum)
+
+
 def _read_preset_name(ui: WizardUiBridge, question: str, used: set[str],
-                      default: Optional[str] = None) -> str:
+                      start: Optional[str] = None) -> str:
     """Ask for a preset name of letters and digits that is unused.
 
-    An optional default is shown, pre-filled where the bridge can, and
-    used for an empty answer, so a re-asked preset keeps its earlier name.
+    The input starts on an optional start name, so a re-asked preset
+    keeps its earlier name unless the user changes it.
     """
     reason: Optional[str] = None
     while True:
-        answer = ui.ask_text(question, reason, nullable=True, default=default)
+        answer = ui.ask_text(question, reason, nullable=True,
+                             start_value=start)
         reason = name_error(answer, used)
         if reason is None:
             assert answer is not None

@@ -18,8 +18,8 @@ setup(
     'cryptography >= 50.0.2',
     'jira >= 3.10.5',
     'tableio >= 1.3',
-    'tableio-cfg-json >= 2.1',
-    'wizard-ui-bridge >= 1.5',
+    'tableio-cfg-json >= 2.2',
+    'wizard-ui-bridge >= 1.6',
     'versionreporter >= 0.5',
     'edit-cfg-json >= 1.1.0',
   ]
