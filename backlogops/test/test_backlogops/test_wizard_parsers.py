@@ -26,9 +26,9 @@ from backlogops.wizard_helpers import (
     _backlog_map_fields, _parse_column_renames, _parse_input_renames,
     _parse_status_map, _read_int, _read_jira_map, _read_text)
 from backlogops.wizard_helpers import (
-    _RenameKind, _levels_rule, _parse_level_int, _read_levels,
-    _read_preset_name, _read_renames, _read_status_map, _rename_check,
-    _split_aliases, _status_row_rule)
+    _BACKLOG_TABLE, _RELEASE_TABLE, _RenameKind, _RenameTable, _levels_rule,
+    _parse_level_int, _read_levels, _read_preset_name, _read_renames,
+    _read_status_map, _rename_check, _split_aliases, _status_row_rule)
 from backlogops.wizard_helpers import (
     _issue_type_cells, _parse_issue_types, _read_issue_type_map)
 from .wizard_test_helpers import MatrixScript, TableScript, bridge, \
@@ -260,8 +260,26 @@ def test_renames_reask() -> None:
     nothing and the resulting map is empty.
     """
     scripted = TableScript([[['key', 'X'], ['key', 'Y']], [['key', 'key']]])
-    kind = _RenameKind(['key', 'title'], False, 'External', False)
-    assert not _read_renames(scripted, kind)
+    table = _RenameTable('Releases', ['key', 'title'], False)
+    assert not _read_renames(scripted, _RenameKind(table, 'External', False))
+
+
+@pytest.mark.parametrize('table, is_input, start, adds', [
+    (_BACKLOG_TABLE, True, 'Backlog table, column reading (', True),
+    (_RELEASE_TABLE, True, 'Releases table, column reading (', False),
+    (_BACKLOG_TABLE, False, 'Backlog table, column renaming (', True),
+    (_RELEASE_TABLE, False, 'Releases table, column renaming (', False)])
+def test_rename_names_table(table: _RenameTable, is_input: bool, start: str,
+                            adds: bool) -> None:
+    """Test a rename table names its table above it.
+
+    Adding a row is only offered where the table accepts extra rows.
+    """
+    scripted = TableScript([[[field, field] for field in table.fields]])
+    _read_renames(scripted, _RenameKind(table, 'Column', is_input))
+    question = scripted.questions[0]
+    assert question.startswith(start)
+    assert ('add a row' in question) == adds
 
 
 @pytest.mark.parametrize('first, reason', [
@@ -293,9 +311,10 @@ def test_jira_map_reask() -> None:
     """Test an invalid Jira column-map table is re-asked until it parses."""
     scripted = TableScript([[['key', 'ATTRIBUTE', '']],
                             [['key', 'ATTRIBUTE', 'key']]])
-    result = _read_jira_map(scripted, ['key'], {})
+    result = _read_jira_map(scripted, 'Release', ['key'], {})
     assert result == {
         'key': (JiraAttrPath(JiraAttrType.ATTRIBUTE, ('key',)),)}
+    assert scripted.questions[0].startswith('Release column map, Jira ')
     kind = scripted.seen[1][0][1]
     assert kind.value == 'ATTRIBUTE'
     assert kind.choices is not None and 'FIELD' in kind.choices
@@ -339,7 +358,8 @@ def test_output_rename_seeded() -> None:
     fields = ['key', 'title', 'note']
     seed: dict[str, Optional[str]] = {'key': 'Key', 'title': None,
                                       'extra': 'Extra'}
-    kind = _RenameKind(fields, True, 'External', False)
+    kind = _RenameKind(_RenameTable('Backlog', fields, True), 'External',
+                       False)
     scripted = TableScript([[['key', 'key']]])
     _read_renames(scripted, kind, seed)
     assert scripted.seen[0] == [
@@ -359,7 +379,8 @@ def test_input_rename_seeded() -> None:
     fields = ['key', 'title']
     seed: dict[str, Optional[str]] = {'Key col': 'key',
                                       'Extra src': 'gone', 'Junk': None}
-    kind = _RenameKind(fields, True, 'File column', True)
+    kind = _RenameKind(_RenameTable('Backlog', fields, True), 'File column',
+                       True)
     scripted = TableScript([[['key', 'key']]])
     _read_renames(scripted, kind, seed)
     assert scripted.seen[0] == [

@@ -343,7 +343,8 @@ def _ask_map(nav: _Navigator, kind: _MapKind, used: set[str],
     seed_name, seed_map = seed if seed else (None, None)
     name = nav.ask_preset_name(f'{kind.label} column map name (letters and '
                                'digits)', used, seed=seed_name)
-    return name, nav.ask_jira_map(kind.fields, kind.default, seed=seed_map)
+    return name, nav.ask_jira_map(kind.label, kind.fields, kind.default,
+                                  seed=seed_map)
 
 
 def _build_preset_list(nav: _Navigator, choices: _PresetChoices,

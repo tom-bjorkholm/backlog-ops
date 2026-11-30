@@ -979,6 +979,7 @@
   * [\_cell\_at](#backlogops.wizard_matrix._cell_at)
   * [\_name\_cell](#backlogops.wizard_matrix._name_cell)
   * [\_validate](#backlogops.wizard_matrix._validate)
+  * [\_prefills](#backlogops.wizard_matrix._prefills)
   * [\_items](#backlogops.wizard_matrix._items)
   * [\_input](#backlogops.wizard_matrix._input)
   * [\_problem](#backlogops.wizard_matrix._problem)
@@ -1100,6 +1101,7 @@
   * [\_exception\_fields](#backlogops.backlog_ops_wizard._exception_fields)
   * [\_period\_rows](#backlogops.backlog_ops_wizard._period_rows)
   * [\_period\_rule](#backlogops.backlog_ops_wizard._period_rule)
+  * [\_end\_after\_start](#backlogops.backlog_ops_wizard._end_after_start)
   * [\_period\_from](#backlogops.backlog_ops_wizard._period_from)
   * [\_build\_persons](#backlogops.backlog_ops_wizard._build_persons)
   * [\_persons\_matrix](#backlogops.backlog_ops_wizard._persons_matrix)
@@ -1170,9 +1172,9 @@
   * [\_read\_preset\_name](#backlogops.wizard_helpers._read_preset_name)
   * [\_read\_tableio](#backlogops.wizard_helpers._read_tableio)
   * [\_MAX\_EXTRA\_COLUMNS](#backlogops.wizard_helpers._MAX_EXTRA_COLUMNS)
-  * [\_RENAME\_INSTRUCTION](#backlogops.wizard_helpers._RENAME_INSTRUCTION)
+  * [\_RENAME\_RULES](#backlogops.wizard_helpers._RENAME_RULES)
   * [\_RENAME\_REASON](#backlogops.wizard_helpers._RENAME_REASON)
-  * [\_INPUT\_INSTRUCTION](#backlogops.wizard_helpers._INPUT_INSTRUCTION)
+  * [\_INPUT\_RULES](#backlogops.wizard_helpers._INPUT_RULES)
   * [\_INPUT\_REASON](#backlogops.wizard_helpers._INPUT_REASON)
   * [\_backlog\_map\_fields](#backlogops.wizard_helpers._backlog_map_fields)
   * [\_rename\_check](#backlogops.wizard_helpers._rename_check)
@@ -1183,7 +1185,11 @@
   * [\_output\_rename\_cells](#backlogops.wizard_helpers._output_rename_cells)
   * [\_input\_rename\_cells](#backlogops.wizard_helpers._input_rename_cells)
   * [\_rename\_cells\_from](#backlogops.wizard_helpers._rename_cells_from)
+  * [\_RenameTable](#backlogops.wizard_helpers._RenameTable)
+  * [\_BACKLOG\_TABLE](#backlogops.wizard_helpers._BACKLOG_TABLE)
+  * [\_RELEASE\_TABLE](#backlogops.wizard_helpers._RELEASE_TABLE)
   * [\_RenameKind](#backlogops.wizard_helpers._RenameKind)
+  * [\_rename\_instruction](#backlogops.wizard_helpers._rename_instruction)
   * [\_read\_renames](#backlogops.wizard_helpers._read_renames)
   * [\_MAX\_LEVELS](#backlogops.wizard_helpers._MAX_LEVELS)
   * [\_LEVELS\_INSTRUCTION](#backlogops.wizard_helpers._LEVELS_INSTRUCTION)
@@ -5129,8 +5135,7 @@ Ask a guess by level with ``read``, pre-filled from a seed.
 
 ```python
 def ask_renames(
-    fields: list[str],
-    allow_extra: bool,
+    table: _RenameTable,
     target_header: str,
     is_input: bool = False,
     *,
@@ -5138,8 +5143,10 @@ def ask_renames(
                         Optional[str]]] = None) -> dict[str, Optional[str]]
 ```
 
-Ask one column-rename map as one variable-row table.
+Ask one column-rename map of a table as one variable-row table.
 
+The instruction above the table names the table, such as
+'Backlog'.
 With ``is_input`` false the table stores an internal-to-external
 output map; with it true the table stores an external-to-internal
 input map. Either way the internal field names are pre-filled, and
@@ -5164,7 +5171,8 @@ Ask the input status-name map as one variable-row table.
 #### ask\_jira\_map
 
 ```python
-def ask_jira_map(fields: list[str],
+def ask_jira_map(label: str,
+                 fields: list[str],
                  default_map: JiraColumnMap,
                  *,
                  seed: Optional[JiraColumnMap] = None) -> JiraColumnMap
@@ -5172,6 +5180,8 @@ def ask_jira_map(fields: list[str],
 
 Ask one Jira column map as one variable-row table.
 
+The label names the kind of map, such as 'Backlog', in the
+instruction above the table.
 Each internal field is shown pre-filled with the kind and path of
 the seed map or, when no seed is given, of the default map.
 
@@ -16411,7 +16421,9 @@ Each item row is read back as a :class:`~backlogops.wizard_forms.FormResult`
 keyed by column key, so a matrix row is read with the same strict getters
 as a form. A rule checks what spans cells, such as an end date before its
 start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
-:func:`all_rules` build the common rules.
+:func:`all_rules` build the common rules. A prefill derives defaults for
+other cells of a row from the cell just changed, such as an end date from
+its start date, as the prefill of a form does.
 
 The rows can only grow or shrink at the end, so the position of a row never
 changes while the matrix is asked. A seed row whose choice is no longer
@@ -16448,7 +16460,7 @@ Report no problem that spans cells.
 class ListMatrix()
 ```
 
-A list matrix: its question, columns, row limits and rule.
+A list matrix: its question, columns, row limits, rule and prefill.
 
 **Attributes**:
 
@@ -16459,6 +16471,11 @@ A list matrix: its question, columns, row limits and rule.
 - `rule` - Returns a problem spanning the cells of the rows, or None.
   It is only called when every cell is valid on its own, so it
   may read the rows with the strict getters.
+- `prefill` - Given the values of the row of the cell just changed and
+  the key of its column, returns (key, value) pairs to place
+  into other cells of that row. It owns idempotency, so it
+  should only offer a value it means to fill in. A prefill is
+  a live-editing convenience that a bridge may not apply.
 
 <a id="backlogops.wizard_matrix.run_matrix"></a>
 
@@ -16541,6 +16558,20 @@ def _validate(matrix: ListMatrix, answers: AnswerCells,
 ```
 
 Validate the current answers for the bridge's live feedback.
+
+<a id="backlogops.wizard_matrix._prefills"></a>
+
+#### \_prefills
+
+```python
+def _prefills(matrix: ListMatrix, items: list[list[AnswerCell]],
+              changed: Optional[CellPosition]) -> PrefillCellValues
+```
+
+Translate the prefill's key requests into cells of the changed row.
+
+Only a change of an item cell offers prefills, so with no changed cell
+there are none.
 
 <a id="backlogops.wizard_matrix._items"></a>
 
@@ -17843,7 +17874,8 @@ interface, a Textual full-screen interface or a graphical user interface.
 The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members, full-time-equivalent
 exceptions and aliases of a team) are each asked as one list matrix, where
-the user sees every item and adds or deletes rows. The teams themselves are
+the user sees every item and adds or deletes rows. Entering a start date
+fills an empty end date with the following day. The teams themselves are
 asked by first requesting a count and then collecting exactly that many
 teams, so there are no open-ended "add another?" prompts.
 The navigation machinery and the per-field readers live in
@@ -18198,6 +18230,20 @@ def _period_rule(values: FormResult) -> Optional[str]
 ```
 
 Reject an end date that falls before its start date.
+
+<a id="backlogops.backlog_ops_wizard._end_after_start"></a>
+
+#### \_end\_after\_start
+
+```python
+def _end_after_start(values: FormResult,
+                     changed: str) -> list[tuple[str, PrefillValueType]]
+```
+
+Offer the day after a new start date as an empty end date.
+
+The date picker of the end date then opens in the month of the start
+date. An end date already given is kept, and no day follows date.max.
 
 <a id="backlogops.backlog_ops_wizard._period_from"></a>
 
@@ -19311,9 +19357,9 @@ earlier answer. The levels and the status-name maps are list matrices of
 maps and the issue-type map are tables, since they start with fixed rows.
 The re-runnable :class:`_Navigator` that calls them lives in
 :mod:`backlogops.wizard_navigator`; the one-screen form toolkit lives in
-:mod:`backlogops.wizard_forms`. The small domain helper
-:func:`_backlog_map_fields` is shared by the configuration and the preset
-wizards.
+:mod:`backlogops.wizard_forms`. The rename tables
+:data:`_BACKLOG_TABLE` and :data:`_RELEASE_TABLE` are shared by the
+configuration and the preset wizards.
 
 Individual field values are validated as they are entered. Cross-item rules
 that span a whole result are checked by the caller when the result is
@@ -19404,11 +19450,11 @@ Ask for one TableIO endpoint configuration through the wizard.
 
 How many extra-field rows the user may add to a backlog rename table.
 
-<a id="backlogops.wizard_helpers._RENAME_INSTRUCTION"></a>
+<a id="backlogops.wizard_helpers._RENAME_RULES"></a>
 
-#### \_RENAME\_INSTRUCTION
+#### \_RENAME\_RULES
 
-Instruction shown above an output column-rename table.
+How an output column-rename table is filled, and how rows are added.
 
 <a id="backlogops.wizard_helpers._RENAME_REASON"></a>
 
@@ -19416,11 +19462,11 @@ Instruction shown above an output column-rename table.
 
 Re-ask reason for an inconsistent output rename table.
 
-<a id="backlogops.wizard_helpers._INPUT_INSTRUCTION"></a>
+<a id="backlogops.wizard_helpers._INPUT_RULES"></a>
 
-#### \_INPUT\_INSTRUCTION
+#### \_INPUT\_RULES
 
-Instruction shown above an input column-rename table.
+How an input column-rename table is filled, and how rows are added.
 
 <a id="backlogops.wizard_helpers._INPUT_REASON"></a>
 
@@ -19544,6 +19590,35 @@ def _rename_cells_from(fields: list[str], seed: dict[str, Optional[str]],
 
 Return seed rows that reproduce a stored column-rename map.
 
+<a id="backlogops.wizard_helpers._RenameTable"></a>
+
+## \_RenameTable Objects
+
+```python
+@dataclass(frozen=True)
+class _RenameTable()
+```
+
+The table whose columns a column-rename map renames.
+
+**Attributes**:
+
+- `subject` - The name of the table, shown in the instruction.
+- `fields` - The internal field names shown as read-only rows.
+- `allow_extra` - Whether the user may add rows for extra fields.
+
+<a id="backlogops.wizard_helpers._BACKLOG_TABLE"></a>
+
+#### \_BACKLOG\_TABLE
+
+The backlog table, which also accepts extra fields.
+
+<a id="backlogops.wizard_helpers._RELEASE_TABLE"></a>
+
+#### \_RELEASE\_TABLE
+
+The releases table, locked to its own fields.
+
 <a id="backlogops.wizard_helpers._RenameKind"></a>
 
 ## \_RenameKind Objects
@@ -19557,11 +19632,22 @@ How to present and parse one column-rename table.
 
 **Attributes**:
 
-- `fields` - The internal field names shown as read-only rows.
-- `allow_extra` - Whether the user may add rows for extra fields.
+- `table` - The table whose columns are renamed.
 - `target_header` - The header of the editable target column.
 - `is_input` - True for an external-to-internal input map, False for an
   internal-to-external output map.
+
+<a id="backlogops.wizard_helpers._rename_instruction"></a>
+
+#### \_rename\_instruction
+
+```python
+def _rename_instruction(kind: _RenameKind) -> str
+```
+
+Return the instruction above a rename table, naming its table.
+
+Adding rows is only mentioned when the table allows extra rows.
 
 <a id="backlogops.wizard_helpers._read_renames"></a>
 
@@ -19858,7 +19944,7 @@ How many extra-field rows the user may add to a Jira column map.
 
 #### \_JIRA\_MAP\_INSTRUCTION
 
-Instruction shown above a Jira column-map table.
+Instruction shown above a Jira column map, after its kind's label.
 
 <a id="backlogops.wizard_helpers._JIRA_MAP_REASON"></a>
 
@@ -19964,6 +20050,7 @@ become multiple paths for the same field.
 
 ```python
 def _read_jira_map(ui: WizardUiBridge,
+                   label: str,
                    fields: list[str],
                    default_map: JiraColumnMap,
                    seed: Optional[JiraColumnMap] = None) -> JiraColumnMap
@@ -19971,6 +20058,8 @@ def _read_jira_map(ui: WizardUiBridge,
 
 Ask one Jira column map as one variable-row table.
 
+The instruction starts with the label of the map's kind, such as
+'Backlog', so the user sees which kind of map is asked.
 Each internal field is a read-only, pre-filled row; its kind and path
 cells start from the seed map, or from the default map when no seed is
 given, or blank. Added rows are fully editable so an extra field can be

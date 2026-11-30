@@ -14,7 +14,8 @@ interface, a Textual full-screen interface or a graphical user interface.
 The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members, full-time-equivalent
 exceptions and aliases of a team) are each asked as one list matrix, where
-the user sees every item and adds or deletes rows. The teams themselves are
+the user sees every item and adds or deletes rows. Entering a start date
+fills an empty end date with the following day. The teams themselves are
 asked by first requesting a count and then collecting exactly that many
 teams, so there are no open-ended "add another?" prompts.
 The navigation machinery and the per-field readers live in
@@ -26,20 +27,20 @@ in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in
 # Copyright (c) 2026, Tom Björkholm
 # MIT License
 
+from datetime import date, timedelta
 from functools import partial
 from typing import Optional
-from wizard_ui_bridge import WizardAbort, WizardUiBridge
+from wizard_ui_bridge import PrefillValueType, WizardAbort, WizardUiBridge
 from backlogops.available_teams import AvailableTeams
 from backlogops.backlog_ops_config import BacklogOpsConfig, \
     DEF_STATUS_INPUT_MAP
 from backlogops.io_config import GuiDisplayConfig
 from backlogops.levels import DEFAULT_LEVELS, Level
 from backlogops.person import Person
-from backlogops.table_rows import RELEASE_FIELDS
 from backlogops.team import FteException, Membership, Team
 from backlogops.work_hours import CompanyWorkHours, DEFAULT_WORK_WEEK, \
     ExceptionWorkHours, ScheduleWorkHours, WeekDay
-from backlogops.wizard_helpers import _backlog_map_fields
+from backlogops.wizard_helpers import _BACKLOG_TABLE, _RELEASE_TABLE
 from backlogops.wizard_navigator import _Navigator, _ask_display
 from backlogops.wizard_forms import FormField, FormResult, choice_field, \
     date_field, int_field, number_field, opt_date_field, text_field, \
@@ -239,13 +240,11 @@ def _build_gui_display(nav: _Navigator, default: Optional[GuiDisplayConfig]
     """Ask the GUI renaming, level display and omission, and return it."""
     gui_display = GuiDisplayConfig()
     gui_display.backlog_to_external = nav.level(
-        lambda: nav.ask_renames(_backlog_map_fields(), True,
-                                _GUI_COLUMN_HEADER,
+        lambda: nav.ask_renames(_BACKLOG_TABLE, _GUI_COLUMN_HEADER,
                                 seed=default.backlog_to_external
                                 if default else None))
     gui_display.release_to_external = nav.level(
-        lambda: nav.ask_renames(list(RELEASE_FIELDS), False,
-                                _GUI_COLUMN_HEADER,
+        lambda: nav.ask_renames(_RELEASE_TABLE, _GUI_COLUMN_HEADER,
                                 seed=default.release_to_external
                                 if default else None))
     gui_display.level_display, gui_display.omit_none_column = _ask_display(
@@ -349,7 +348,7 @@ def _schedule_from(values: FormResult) -> ScheduleWorkHours:
 def _periods_matrix(question: str, min_rows: int) -> ListMatrix:
     """Return the matrix of work-hour exception periods, one per row."""
     return ListMatrix(question, _exception_fields(), min_rows, _MAX_PERIODS,
-                      each_row(_period_rule))
+                      each_row(_period_rule), _end_after_start)
 
 
 def _exception_fields() -> list[FormField]:
@@ -378,6 +377,20 @@ def _period_rule(values: FormResult) -> Optional[str]:
     if start is not None and end is not None and end < start:
         return 'The end date must not be before the start date.'
     return None
+
+
+def _end_after_start(values: FormResult,
+                     changed: str) -> list[tuple[str, PrefillValueType]]:
+    """Offer the day after a new start date as an empty end date.
+
+    The date picker of the end date then opens in the month of the start
+    date. An end date already given is kept, and no day follows date.max.
+    """
+    start = values.raw('start')
+    if changed != 'start' or values.raw('end') is not None \
+            or not isinstance(start, date) or start == date.max:
+        return []
+    return [('end', start + timedelta(days=1))]
 
 
 def _period_from(values: FormResult) -> ExceptionWorkHours:
@@ -618,7 +631,7 @@ def _fte_matrix(names: list[str]) -> ListMatrix:
         date_field('end', 'End date'),
         _fte_field()]
     return ListMatrix(_FTE_QUESTION, columns, 0, _MAX_PERIODS,
-                      each_row(_period_rule))
+                      each_row(_period_rule), _end_after_start)
 
 
 def _fte_row(person: str, exc: FteException) -> FormResult:

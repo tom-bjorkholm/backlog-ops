@@ -569,7 +569,11 @@ grouped onto single forms — the company's weekly work hours, a team's name,
 velocity and sprint length (in working days), and each Jira connection and
 preset — so in the GUI or textual interface you see them together and can
 fill them in any order before moving on. Dates are entered through a calendar
-picker in the GUI. On the Jira preset form, once you set the project key the
+picker in the GUI. When you enter the start date of a period whose end date
+is required and still empty, the end date is filled in with the following
+day, so its calendar opens near the start date; a membership's end date is
+left empty, since empty means the membership has no end. On the Jira preset
+form, once you set the project key the
 default filter (the whole project in rank order) is offered in the filter
 field, so you can accept it or type your own; once you type your own it is
 left untouched.
@@ -610,7 +614,10 @@ factor and whether and how to guess, followed by a matrix of a level and its
 remaining time per row; each team form then also asks whether the team has
 a focus factor of its own. How levels are shown and whether an empty column
 is left out are asked together on one form, both for an output preset and
-for the GUI display.
+for the GUI display. Each column renaming or reading table, and each Jira
+column map, starts its instruction by naming its table — backlog or
+releases — since the two are otherwise alike; of the renaming and reading
+tables, only the backlog ones take added rows for extra fields.
 
 - **CLI:** `python3 -m backlogops_cli.config_wizard` — add `-i old.cfg` to
   start from an existing file (see [Starting from an existing

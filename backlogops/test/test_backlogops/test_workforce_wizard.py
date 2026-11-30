@@ -17,7 +17,9 @@ from datetime import date
 import pytest
 from backlogops.available_teams import AvailableTeams
 from backlogops.backlog_ops_wizard import available_teams_wizard, \
-    _company_seed, _fte_row, _member_row, _period_rows, _person_row
+    _company_seed, _end_after_start, _fte_row, _member_row, _period_rows, \
+    _person_row
+from backlogops.wizard_forms import FormResult
 from backlogops.person import Person
 from backlogops.team import FteException, Membership, Team
 from backlogops.work_hours import CompanyWorkHours, DEFAULT_WORK_WEEK, \
@@ -154,6 +156,35 @@ def test_company_two_holidays() -> None:
         _period(date(2026, 7, 1), date(2026, 7, 10), 8.0, True)]
 
 
+def test_end_follows_start() -> None:
+    """Test a blank end date after a new start date keeps the next day.
+
+    The end date is pre-filled with the day after the start date, so the
+    date picker opens in the month of the start date.
+    """
+    answers = (SCHED + [APPEND, '2026-07-31', '', '', 'n'] + DONE
+               + NO_PERSONS + ['0'])
+    teams = run_workforce(answers)
+    assert teams.company_work_hours.exceptions == [
+        _period(date(2026, 7, 31), date(2026, 8, 1))]
+
+
+@pytest.mark.parametrize('values, changed, expected', [
+    ({'start': date(2026, 5, 31), 'end': None}, 'start',
+     [('end', date(2026, 6, 1))]),
+    ({'start': date(2026, 5, 31), 'end': date(2026, 5, 31)}, 'start', []),
+    ({'start': date(2026, 5, 31), 'end': None}, 'end', []),
+    ({'start': None, 'end': None}, 'start', []),
+    ({'start': date.max, 'end': None}, 'start', [])])
+def test_end_after_start(values: dict[str, object], changed: str,
+                         expected: list[tuple[str, date]]) -> None:
+    """Test only a new start date offers a day after it as the end date.
+
+    An end date already given is kept, and no day follows date.max.
+    """
+    assert _end_after_start(FormResult(values), changed) == expected
+
+
 def test_period_order() -> None:
     """Test an end date before its start date re-asks the periods matrix.
 
@@ -248,6 +279,22 @@ def test_fte_exc_grouped() -> None:
     assert [exc.fte for exc in members[0].fte_exceptions] == [0.2]
     assert [exc.fte for exc in members[1].fte_exceptions] == [0.5, 0.0]
     assert members[1].fte_exceptions[1].start_date == date(2026, 4, 1)
+
+
+def test_fte_end_follows() -> None:
+    """Test an FTE exception's blank end date keeps the day after its start.
+
+    A membership's blank end date stays open, since it means no end.
+    """
+    answers = (COMPANY + _ADA + ['1'] + ['T', '', '']
+               + [APPEND, 'Ada', '', '2026-01-01', ''] + DONE
+               + [APPEND, 'Ada', '2026-02-27', '', '0.5'] + DONE
+               + [''] + DONE)
+    member = run_workforce(answers).teams[0].members[0]
+    assert member.end_date is None
+    assert member.fte_exceptions == [
+        FteException(start_date=date(2026, 2, 27), end_date=date(2026, 2, 28),
+                     fte=0.5)]
 
 
 def _stored_teams() -> AvailableTeams:

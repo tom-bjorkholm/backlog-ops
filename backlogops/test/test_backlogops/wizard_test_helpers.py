@@ -141,8 +141,10 @@ class TableScript(WizardUiBridgeConsole):
 
     It hands the wizard an invalid table first and a valid one next,
     which the real console bridge's per-cell checks never produce, so the
-    whole-table re-ask path of the read helpers can be exercised. Any
-    other question reads from an empty input and fails with EOFError.
+    whole-table re-ask path of the read helpers can be exercised. The
+    starting cells and the question of each table are kept for
+    inspection. Any other question reads from an empty input and fails
+    with EOFError.
     """
 
     def __init__(self, tables: list[list[list[Optional[str]]]]) -> None:
@@ -151,13 +153,15 @@ class TableScript(WizardUiBridgeConsole):
         self._tables = tables
         self._index = 0
         self.seen: list[list[list[TableCell]]] = []
+        self.questions: list[str] = []
 
     def ask_table(self, columns: Sequence[TableColumn],
                   cells: list[list[TableCell]], question: str,
                   **kwargs: object) -> list[list[Optional[str]]]:
         """Return the next queued table, ignoring the prompt details."""
-        _ = (columns, question, kwargs)
+        _ = (columns, kwargs)
         self.seen.append(cells)
+        self.questions.append(question)
         table = self._tables[self._index]
         self._index += 1
         return table

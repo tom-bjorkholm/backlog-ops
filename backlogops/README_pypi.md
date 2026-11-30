@@ -350,7 +350,7 @@ For the full set of public names see the API documentation linked above.
 
 ## Test summary
 
-- Test result: 3014 passed, 1 deselected in 74s (0:01:14)
+- Test result: 3030 passed, 1 deselected in 75s (0:01:15)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

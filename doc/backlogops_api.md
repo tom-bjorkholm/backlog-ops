@@ -8886,7 +8886,9 @@ Each item row is read back as a :class:`~backlogops.wizard_forms.FormResult`
 keyed by column key, so a matrix row is read with the same strict getters
 as a form. A rule checks what spans cells, such as an end date before its
 start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
-:func:`all_rules` build the common rules.
+:func:`all_rules` build the common rules. A prefill derives defaults for
+other cells of a row from the cell just changed, such as an end date from
+its start date, as the prefill of a form does.
 
 The rows can only grow or shrink at the end, so the position of a row never
 changes while the matrix is asked. A seed row whose choice is no longer
@@ -8901,7 +8903,7 @@ offered, such as a member whose person was removed, is left out.
 class ListMatrix()
 ```
 
-A list matrix: its question, columns, row limits and rule.
+A list matrix: its question, columns, row limits, rule and prefill.
 
 **Attributes**:
 
@@ -8912,6 +8914,11 @@ A list matrix: its question, columns, row limits and rule.
 - `rule` - Returns a problem spanning the cells of the rows, or None.
   It is only called when every cell is valid on its own, so it
   may read the rows with the strict getters.
+- `prefill` - Given the values of the row of the cell just changed and
+  the key of its column, returns (key, value) pairs to place
+  into other cells of that row. It owns idempotency, so it
+  should only offer a value it means to fill in. A prefill is
+  a live-editing convenience that a bridge may not apply.
 
 <a id="backlogops.wizard_matrix.run_matrix"></a>
 
@@ -9680,7 +9687,8 @@ interface, a Textual full-screen interface or a graphical user interface.
 The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members, full-time-equivalent
 exceptions and aliases of a team) are each asked as one list matrix, where
-the user sees every item and adds or deletes rows. The teams themselves are
+the user sees every item and adds or deletes rows. Entering a start date
+fills an empty end date with the following day. The teams themselves are
 asked by first requesting a count and then collecting exactly that many
 teams, so there are no open-ended "add another?" prompts.
 The navigation machinery and the per-field readers live in

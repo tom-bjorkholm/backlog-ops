@@ -35,7 +35,7 @@ from backlogops.levels import Level, LevelDisplay, Levels
 from backlogops.wizard_forms import FormField, FormResult, choice_field, \
     run_form, yes_no_field, _no_prefill, _no_rule
 from backlogops.wizard_matrix import ListMatrix, run_matrix
-from backlogops.wizard_helpers import _RenameKind, _read_int, \
+from backlogops.wizard_helpers import _RenameKind, _RenameTable, _read_int, \
     _read_issue_type_map, _read_jira_map, _read_levels, _read_preset_name, \
     _read_renames, _read_status_map, _read_tableio, _read_text
 
@@ -320,18 +320,20 @@ class _Navigator:
         assert isinstance(result, kind)
         return result
 
-    def ask_renames(self, fields: list[str], allow_extra: bool,
-                    target_header: str, is_input: bool = False, *,
+    def ask_renames(self, table: _RenameTable, target_header: str,
+                    is_input: bool = False, *,
                     seed: Optional[dict[str, Optional[str]]] = None
                     ) -> dict[str, Optional[str]]:
-        """Ask one column-rename map as one variable-row table.
+        """Ask one column-rename map of a table as one variable-row table.
 
+        The instruction above the table names the table, such as
+        'Backlog'.
         With ``is_input`` false the table stores an internal-to-external
         output map; with it true the table stores an external-to-internal
         input map. Either way the internal field names are pre-filled, and
         a seed map pre-fills the earlier renames.
         """
-        kind = _RenameKind(fields, allow_extra, target_header, is_input)
+        kind = _RenameKind(table, target_header, is_input)
 
         def ask(sd: object, _bw: bool) -> object:
             pre = sd if isinstance(sd, dict) else None
@@ -352,16 +354,19 @@ class _Navigator:
         assert isinstance(result, dict)
         return result
 
-    def ask_jira_map(self, fields: list[str], default_map: JiraColumnMap, *,
+    def ask_jira_map(self, label: str, fields: list[str],
+                     default_map: JiraColumnMap, *,
                      seed: Optional[JiraColumnMap] = None) -> JiraColumnMap:
         """Ask one Jira column map as one variable-row table.
 
+        The label names the kind of map, such as 'Backlog', in the
+        instruction above the table.
         Each internal field is shown pre-filled with the kind and path of
         the seed map or, when no seed is given, of the default map.
         """
         def ask(sd: object, _bw: bool) -> object:
             pre = sd if isinstance(sd, dict) else None
-            return _read_jira_map(self._ui, fields, default_map, pre)
+            return _read_jira_map(self._ui, label, fields, default_map, pre)
         result = self._ask(ask, seed)
         assert isinstance(result, dict)
         return result

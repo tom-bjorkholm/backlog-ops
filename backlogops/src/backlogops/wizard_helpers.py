@@ -10,9 +10,9 @@ earlier answer. The levels and the status-name maps are list matrices of
 maps and the issue-type map are tables, since they start with fixed rows.
 The re-runnable :class:`_Navigator` that calls them lives in
 :mod:`backlogops.wizard_navigator`; the one-screen form toolkit lives in
-:mod:`backlogops.wizard_forms`. The small domain helper
-:func:`_backlog_map_fields` is shared by the configuration and the preset
-wizards.
+:mod:`backlogops.wizard_forms`. The rename tables
+:data:`_BACKLOG_TABLE` and :data:`_RELEASE_TABLE` are shared by the
+configuration and the preset wizards.
 
 Individual field values are validated as they are entered. Cross-item rules
 that span a whole result are checked by the caller when the result is
@@ -37,7 +37,7 @@ from backlogops.wizard_matrix import ListMatrix, all_rules, each_row, \
     run_matrix, unique_rule
 from backlogops.levels import DEFAULT_LEVELS, Level, Levels, levels_from_list
 from backlogops.table_rows import BACKLOG_FIELDS, LEVEL_COLUMN, \
-    LEVEL_NAME_COLUMN
+    LEVEL_NAME_COLUMN, RELEASE_FIELDS
 
 
 def _read_text(ui: WizardUiBridge, question: str, default: Optional[str],
@@ -112,20 +112,19 @@ def _read_tableio(ui: WizardUiBridge, file_access: FileAccess,
 _MAX_EXTRA_COLUMNS = 30
 """How many extra-field rows the user may add to a backlog rename table."""
 
-_RENAME_INSTRUCTION = ('Column renaming (same name keeps it, a blank '
-                       'output column drops it; add a row for an extra '
-                       'field):')
-"""Instruction shown above an output column-rename table."""
+_RENAME_RULES = ('column renaming (same name keeps it, a blank output '
+                 'column drops it', '; add a row for an extra field')
+"""How an output column-rename table is filled, and how rows are added."""
 
 _RENAME_REASON = ('Each internal field may appear once and two columns may '
                   'not share a name.')
 """Re-ask reason for an inconsistent output rename table."""
 
-_INPUT_INSTRUCTION = ('Column reading (same name reads it as-is, a different '
-                      'name reads that file column into the field; add a row '
-                      'to read an extra field, or a blank-field row to drop a '
-                      'file column):')
-"""Instruction shown above an input column-rename table."""
+_INPUT_RULES = ('column reading (same name reads it as-is, a different '
+                'name reads that file column into the field', '; add a row '
+                'to read an extra field, or a blank-field row to drop a file '
+                'column')
+"""How an input column-rename table is filled, and how rows are added."""
 
 _INPUT_REASON = 'Each input file column may appear only once.'
 """Re-ask reason for an inconsistent input rename table."""
@@ -261,21 +260,51 @@ def _rename_cells_from(fields: list[str], seed: dict[str, Optional[str]],
 
 
 @dataclass(frozen=True)
+class _RenameTable:
+    """The table whose columns a column-rename map renames.
+
+    Attributes:
+        subject: The name of the table, shown in the instruction.
+        fields: The internal field names shown as read-only rows.
+        allow_extra: Whether the user may add rows for extra fields.
+    """
+
+    subject: str
+    fields: list[str]
+    allow_extra: bool
+
+
+_BACKLOG_TABLE = _RenameTable('Backlog', _backlog_map_fields(), True)
+"""The backlog table, which also accepts extra fields."""
+
+_RELEASE_TABLE = _RenameTable('Releases', list(RELEASE_FIELDS), False)
+"""The releases table, locked to its own fields."""
+
+
+@dataclass(frozen=True)
 class _RenameKind:
     """How to present and parse one column-rename table.
 
     Attributes:
-        fields: The internal field names shown as read-only rows.
-        allow_extra: Whether the user may add rows for extra fields.
+        table: The table whose columns are renamed.
         target_header: The header of the editable target column.
         is_input: True for an external-to-internal input map, False for an
             internal-to-external output map.
     """
 
-    fields: list[str]
-    allow_extra: bool
+    table: _RenameTable
     target_header: str
     is_input: bool
+
+
+def _rename_instruction(kind: _RenameKind) -> str:
+    """Return the instruction above a rename table, naming its table.
+
+    Adding rows is only mentioned when the table allows extra rows.
+    """
+    rules, extra = _INPUT_RULES if kind.is_input else _RENAME_RULES
+    tail = extra if kind.table.allow_extra else ''
+    return f'{kind.table.subject} table, {rules}{tail}):'
 
 
 def _read_renames(ui: WizardUiBridge, kind: _RenameKind,
@@ -293,14 +322,14 @@ def _read_renames(ui: WizardUiBridge, kind: _RenameKind,
     internal input map, otherwise as an internal-to-external output map. A
     seed map pre-fills the rows so the earlier renames are shown again.
     """
-    fields = kind.fields
+    fields = kind.table.fields
     columns = [TableColumn(header='Internal field', read_only=True),
                TableColumn(header=kind.target_header)]
     cells = (_rename_cells_from(fields, seed, kind.is_input)
              if seed is not None else _rename_cells(fields))
-    max_rows = (len(cells) + _MAX_EXTRA_COLUMNS if kind.allow_extra
+    max_rows = (len(cells) + _MAX_EXTRA_COLUMNS if kind.table.allow_extra
                 else len(fields))
-    instruction = _INPUT_INSTRUCTION if kind.is_input else _RENAME_INSTRUCTION
+    instruction = _rename_instruction(kind)
     check = None if kind.is_input else _rename_check
     parse = _parse_input_renames if kind.is_input else _parse_column_renames
     reason: Optional[str] = None
@@ -540,14 +569,15 @@ _MAX_JIRA_EXTRA = 30
 """How many extra-field rows the user may add to a Jira column map."""
 
 _JIRA_MAP_INSTRUCTION = (
-    'Jira attribute paths (Kind is one of ' + ', '.join(_JIRA_KINDS)
-    + '; a FIELD path uses dots like status.name; a FILTERED_FIELD path '
-    'uses semicolons like issuelinks;type.name;Blocks;inwardIssue.key; '
-    'blank leaves a field unmapped; several rows for one field are read '
-    'together and the value found is used, the first row winning with a '
-    'warning if they differ (the values of an extra field such as the '
-    'description are joined instead); writing uses the first row):')
-"""Instruction shown above a Jira column-map table."""
+    'column map, Jira attribute paths (Kind is one of '
+    + ', '.join(_JIRA_KINDS) + '; a FIELD path uses dots like status.name; '
+    'a FILTERED_FIELD path uses semicolons like '
+    'issuelinks;type.name;Blocks;inwardIssue.key; blank leaves a field '
+    'unmapped; several rows for one field are read together and the value '
+    'found is used, the first row winning with a warning if they differ '
+    '(the values of an extra field such as the description are joined '
+    'instead); writing uses the first row):')
+"""Instruction shown above a Jira column map, after its kind's label."""
 
 _JIRA_MAP_REASON = 'Give each mapped field a valid kind and path.'
 """Re-ask reason for an inconsistent Jira column-map table."""
@@ -655,11 +685,13 @@ def _parse_jira_map(table: list[list[Optional[str]]]
     return result
 
 
-def _read_jira_map(ui: WizardUiBridge, fields: list[str],
+def _read_jira_map(ui: WizardUiBridge, label: str, fields: list[str],
                    default_map: JiraColumnMap,
                    seed: Optional[JiraColumnMap] = None) -> JiraColumnMap:
     """Ask one Jira column map as one variable-row table.
 
+    The instruction starts with the label of the map's kind, such as
+    'Backlog', so the user sees which kind of map is asked.
     Each internal field is a read-only, pre-filled row; its kind and path
     cells start from the seed map, or from the default map when no seed is
     given, or blank. Added rows are fully editable so an extra field can be
@@ -670,7 +702,8 @@ def _read_jira_map(ui: WizardUiBridge, fields: list[str],
     cells = _jira_map_cells(fields, seed if seed is not None else default_map)
     reason: Optional[str] = None
     while True:
-        table = ui.ask_table(columns, cells, _JIRA_MAP_INSTRUCTION,
+        table = ui.ask_table(columns, cells,
+                             f'{label} {_JIRA_MAP_INSTRUCTION}',
                              re_ask_reason=reason,
                              partial_check=_jira_map_check,
                              min_rows=len(fields),

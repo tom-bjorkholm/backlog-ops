@@ -14,7 +14,9 @@ Each item row is read back as a :class:`~backlogops.wizard_forms.FormResult`
 keyed by column key, so a matrix row is read with the same strict getters
 as a form. A rule checks what spans cells, such as an end date before its
 start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
-:func:`all_rules` build the common rules.
+:func:`all_rules` build the common rules. A prefill derives defaults for
+other cells of a row from the cell just changed, such as an end date from
+its start date, as the prefill of a form does.
 
 The rows can only grow or shrink at the end, so the position of a row never
 changes while the matrix is asked. A seed row whose choice is no longer
@@ -30,9 +32,10 @@ from typing import Callable, Optional, Sequence
 from wizard_ui_bridge import AnswerCell, AnswerCells, AskCell, \
     AskChoiceField, AskLabelCell, CellPosition, MatrixConsoleQuestion, \
     MatrixDimension, MatrixDimensions, MatrixRequest, \
-    PartMatrixValidationRes, WizardUiBridge
-from backlogops.wizard_forms import FormField, FormResult, _seed_field, \
-    _values_of
+    PartMatrixValidationRes, PrefillCellValues, PrefillValueType, \
+    WizardUiBridge
+from backlogops.wizard_forms import FormField, FormResult, _no_prefill, \
+    _seed_field, _values_of
 
 _HEADER_ROWS = 1
 """The number of header rows above the item rows."""
@@ -51,7 +54,7 @@ def _no_rows_rule(_rows: list[FormResult]) -> Optional[str]:
 
 @dataclass(frozen=True)
 class ListMatrix:
-    """A list matrix: its question, columns, row limits and rule.
+    """A list matrix: its question, columns, row limits, rule and prefill.
 
     Attributes:
         question: The instruction shown above the matrix.
@@ -61,6 +64,11 @@ class ListMatrix:
         rule: Returns a problem spanning the cells of the rows, or None.
             It is only called when every cell is valid on its own, so it
             may read the rows with the strict getters.
+        prefill: Given the values of the row of the cell just changed and
+            the key of its column, returns (key, value) pairs to place
+            into other cells of that row. It owns idempotency, so it
+            should only offer a value it means to fill in. A prefill is
+            a live-editing convenience that a bridge may not apply.
     """
 
     question: str
@@ -68,6 +76,8 @@ class ListMatrix:
     min_rows: int
     max_rows: int
     rule: Callable[[list[FormResult]], Optional[str]] = _no_rows_rule
+    prefill: Callable[[FormResult, str],
+                      list[tuple[str, PrefillValueType]]] = _no_prefill
 
 
 def run_matrix(bridge: WizardUiBridge, matrix: ListMatrix,
@@ -141,8 +151,28 @@ def _name_cell(columns: Sequence[FormField], _answers: AnswerCells,
 def _validate(matrix: ListMatrix, answers: AnswerCells,
               changed: Optional[CellPosition]) -> PartMatrixValidationRes:
     """Validate the current answers for the bridge's live feedback."""
-    problem = _problem(matrix, _items(answers), changed)
-    return PartMatrixValidationRes(problem is None, problem or '')
+    items = _items(answers)
+    problem = _problem(matrix, items, changed)
+    return PartMatrixValidationRes(problem is None, problem or '',
+                                   prefill_values=_prefills(matrix, items,
+                                                            changed))
+
+
+def _prefills(matrix: ListMatrix, items: list[list[AnswerCell]],
+              changed: Optional[CellPosition]) -> PrefillCellValues:
+    """Translate the prefill's key requests into cells of the changed row.
+
+    Only a change of an item cell offers prefills, so with no changed cell
+    there are none.
+    """
+    if changed is None or changed.row < _HEADER_ROWS:
+        return ()
+    columns = matrix.columns
+    row = FormResult(_values_of(columns, items[changed.row - _HEADER_ROWS]))
+    column_of = {field.key: column for column, field in enumerate(columns)}
+    offers = matrix.prefill(row, columns[changed.column].key)
+    return tuple((CellPosition(changed.row, column_of[key]), value)
+                 for key, value in offers)
 
 
 def _items(answers: AnswerCells) -> list[list[AnswerCell]]:

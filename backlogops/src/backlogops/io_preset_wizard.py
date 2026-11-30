@@ -23,8 +23,7 @@ from tableio import FileAccess
 from wizard_ui_bridge import WizardAbort, WizardUiBridge
 from backlogops.io_config import InputFormatConfig, OutputFormatConfig, \
     _FormatConfig, make_input_config, make_output_config
-from backlogops.table_rows import RELEASE_FIELDS
-from backlogops.wizard_helpers import _backlog_map_fields
+from backlogops.wizard_helpers import _BACKLOG_TABLE, _RELEASE_TABLE
 from backlogops.wizard_navigator import _Navigator, _ask_display
 
 
@@ -146,10 +145,10 @@ def _ask_input_config(nav: _Navigator,
     tableio = nav.ask_tableio(FileAccess.READ,
                               seed=default.tableio if default else None)
     backlog_map = nav.level(lambda: nav.ask_renames(
-        _backlog_map_fields(), True, _IN_COLUMN_HEADER, is_input=True,
+        _BACKLOG_TABLE, _IN_COLUMN_HEADER, is_input=True,
         seed=default.backlog_to_internal if default else None))
     release_map = nav.level(lambda: nav.ask_renames(
-        list(RELEASE_FIELDS), False, _IN_COLUMN_HEADER, is_input=True,
+        _RELEASE_TABLE, _IN_COLUMN_HEADER, is_input=True,
         seed=default.release_to_internal if default else None))
     status_map = nav.level(lambda: nav.ask_status_map(
         _IN_STATUS_QUESTION,
@@ -164,10 +163,10 @@ def _ask_output_config(nav: _Navigator,
     tableio = nav.ask_tableio(FileAccess.CREATE,
                               seed=default.tableio if default else None)
     backlog_map = nav.level(lambda: nav.ask_renames(
-        _backlog_map_fields(), True, _OUT_COLUMN_HEADER,
+        _BACKLOG_TABLE, _OUT_COLUMN_HEADER,
         seed=default.backlog_to_external if default else None))
     release_map = nav.level(lambda: nav.ask_renames(
-        list(RELEASE_FIELDS), False, _OUT_COLUMN_HEADER,
+        _RELEASE_TABLE, _OUT_COLUMN_HEADER,
         seed=default.release_to_external if default else None))
     display, omit = _ask_display(nav, 'written', default, False)
     return make_output_config(tableio, backlog_map, release_map, display,

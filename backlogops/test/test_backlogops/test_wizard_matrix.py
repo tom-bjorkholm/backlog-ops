@@ -12,11 +12,12 @@ common rules.
 # Copyright (c) 2026, Tom Björkholm
 # MIT License
 
+from dataclasses import replace
 from datetime import date
 from typing import Optional
 import pytest
 from wizard_ui_bridge import AskLabelCell, CellPosition, MatrixDimension, \
-    MatrixRequest, PrefillValueType
+    MatrixRequest, PartMatrixValidationRes, PrefillValueType
 from wizard_ui_bridge.form_helpers import answer_of, initial_answer
 from wizard_ui_bridge.matrix_helpers import cell_at
 from backlogops.wizard_forms import FormResult, choice_field, date_field, \
@@ -139,17 +140,23 @@ def test_reask(first: list[list[Optional[PrefillValueType]]],
     assert cell_start(scripted.requests[1], 1, 0) == first[0][0]
 
 
-def _validate(answers: list[list[Optional[PrefillValueType]]],
-              changed: Optional[CellPosition]) -> tuple[bool, str]:
-    """Return the live validation of the given item rows."""
-    request = _request(_matrix(), _rows(*[('x', date(2026, 1, 1))] * 3))
+def _check(matrix: ListMatrix, answers: list[list[Optional[PrefillValueType]]],
+           changed: Optional[CellPosition]) -> PartMatrixValidationRes:
+    """Return the live validator's result for the given item rows."""
+    request = _request(matrix, _rows(*[('x', date(2026, 1, 1))] * 3))
     validator = request.partial_validator
     assert validator is not None
     grid = [[None, None]] + [
         [answer_of(cell_at(request.ask_cells, CellPosition(row, column)),
                    value) for column, value in enumerate(values)]
         for row, values in enumerate(answers, start=1)]
-    result = validator(grid, changed)
+    return validator(grid, changed)
+
+
+def _validate(answers: list[list[Optional[PrefillValueType]]],
+              changed: Optional[CellPosition]) -> tuple[bool, str]:
+    """Return the validity and message of the given item rows."""
+    result = _check(_matrix(), answers, changed)
     return result.is_valid, result.message
 
 
@@ -178,6 +185,33 @@ def test_rule_after_cells() -> None:
     valid, message = _validate([['Ada', None], ['Ada', None]], None)
     assert not valid
     assert message == 'Row 1, Day: Please enter a date.'
+
+
+def _day_of(row: FormResult,
+            changed: str) -> list[tuple[str, PrefillValueType]]:
+    """Offer a day for an empty day cell when the name changes."""
+    if changed != 'name' or row.raw('day') is not None:
+        return []
+    return [('day', date(2026, 7, 1))]
+
+
+@pytest.mark.parametrize('changed, prefills', [
+    (CellPosition(2, 0), ((CellPosition(2, 1), date(2026, 7, 1)),)),
+    (CellPosition(1, 0), ()),
+    (CellPosition(2, 1), ()),
+    (CellPosition(0, 0), ()),
+    (None, ())])
+def test_prefill_row(changed: Optional[CellPosition],
+                     prefills: tuple[tuple[CellPosition, date], ...]) -> None:
+    """Test a prefill fills a cell in the row of the changed cell only.
+
+    Row 1 already has its day, so only row 2 is offered one, and no
+    change, or a change of the header row, offers no prefill.
+    """
+    matrix = replace(_matrix(), prefill=_day_of)
+    answers: list[list[Optional[PrefillValueType]]] = [
+        ['Ada', date(2026, 1, 1)], ['Bo', None]]
+    assert _check(matrix, answers, changed).prefill_values == prefills
 
 
 def test_initial_valid() -> None:
