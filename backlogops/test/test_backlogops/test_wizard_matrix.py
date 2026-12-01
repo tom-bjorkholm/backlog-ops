@@ -5,7 +5,8 @@ The end-to-end tests drive :func:`run_matrix` through the scripted console
 bridge, which asks each cell in turn and offers a menu to append or delete
 the last row, and through the :class:`MatrixScript` bridge, which returns
 whole matrices, so the whole-matrix re-ask path runs. The focused tests
-check the request a matrix is asked with, its live validator and the
+check the request a matrix is asked with, its live validator, its
+disabled cells, the labelled matrix of a fixed row per label and the
 common rules.
 """
 
@@ -14,16 +15,18 @@ common rules.
 
 from dataclasses import replace
 from datetime import date
+import io
 from typing import Optional
 import pytest
 from wizard_ui_bridge import AskLabelCell, CellPosition, MatrixDimension, \
-    MatrixRequest, PartMatrixValidationRes, PrefillValueType
+    MatrixRequest, PartMatrixValidationRes, PrefillValueType, \
+    WizardUiBridgeConsole
 from wizard_ui_bridge.form_helpers import answer_of, initial_answer
 from wizard_ui_bridge.matrix_helpers import cell_at
 from backlogops.wizard_forms import FormResult, choice_field, date_field, \
-    text_field
+    number_field, text_field, yes_no_field
 from backlogops.wizard_matrix import ListMatrix, all_rules, each_row, \
-    run_matrix, unique_rule
+    labelled_matrix, run_matrix, unique_rule
 from .wizard_test_helpers import APPEND, DONE, MatrixScript, bridge, \
     cell_start
 
@@ -248,3 +251,81 @@ def test_all_rules_first() -> None:
     rows = _rows(('a', date(2027, 1, 1)), ('a', date(2026, 1, 1)))
     assert _matrix().rule(rows) == "The name 'a' is used more than once."
     assert all_rules()(rows) is None
+
+
+def _labelled() -> ListMatrix:
+    """Return a matrix of a required number per team, A and B."""
+    return labelled_matrix('Numbers:', [number_field('n', 'N')], 'Team',
+                           ['A', 'B'])
+
+
+def test_labelled_request() -> None:
+    """Test a labelled matrix has a fixed row per label, labels first.
+
+    The label column has a bold header and a plain label per row, a cell
+    is named by its row's label, and only the number cells are read.
+    """
+    scripted = MatrixScript([[[None, 1.0], [None, 2.0]]])
+    rows = run_matrix(scripted, _labelled())
+    assert [row.number('n') for row in rows] == [1.0, 2.0]
+    request = scripted.requests[0]
+    dimensions = request.dimensions
+    assert dimensions.min == dimensions.max == dimensions.default == \
+        MatrixDimension(3, 2)
+    cells = [cell_at(request.ask_cells, CellPosition(row, 0))
+             for row in range(3)]
+    assert [(cell.text, cell.bold) for cell in cells
+            if isinstance(cell, AskLabelCell)] == [
+        ('Team', True), ('A', False), ('B', False)]
+    assert request.cell_namer is not None
+    assert request.cell_namer([], CellPosition(2, 1)) == 'B, N'
+
+
+def test_labelled_console() -> None:
+    """Test a console asks a labelled matrix with no resize menu.
+
+    The seed starts row A on its value, which a blank answer keeps. Row B
+    is left empty, so the matrix is asked again with the problem naming
+    the row by its label.
+    """
+    stdout = io.StringIO()
+    stdin = io.StringIO('\n'.join(['', '', '', '2']) + '\n')
+    console = WizardUiBridgeConsole(stdout, stdin, io.StringIO())
+    rows = run_matrix(console, _labelled(), [FormResult({'n': 1.0})])
+    assert [row.number('n') for row in rows] == [1.0, 2.0]
+    assert 'B, N: Please enter a value.' in stdout.getvalue()
+
+
+def _off_unless_on(row: FormResult) -> set[str]:
+    """Disable the number of a row whose yes/no cell is not yes."""
+    return set() if row.raw('on') is True else {'n'}
+
+
+def _switched() -> ListMatrix:
+    """Return a matrix of a yes/no and a required number it switches on."""
+    columns = [yes_no_field('on', 'On', False), number_field('n', 'N')]
+    return ListMatrix('Q', columns, 0, 3, disabled=_off_unless_on)
+
+
+@pytest.mark.parametrize('answers, valid, disabled', [
+    ([[False, None], [True, 2.0]], True, (CellPosition(1, 1),)),
+    ([[True, None]], False, ())])
+def test_disabled_cells(answers: list[list[Optional[PrefillValueType]]],
+                        valid: bool,
+                        disabled: tuple[CellPosition, ...]) -> None:
+    """Test a disabled cell is reported and its own problem is not.
+
+    An empty number of a row switched off is irrelevant, while an empty
+    number of a row switched on must be filled in.
+    """
+    result = _check(_switched(), answers, None)
+    assert result.is_valid is valid
+    assert result.disable_cells == disabled
+
+
+def test_disabled_console() -> None:
+    """Test a console skips a disabled cell and accepts its empty value."""
+    rows = run_matrix(bridge([APPEND, 'n', APPEND, 'y', '3'] + DONE),
+                      _switched())
+    assert [(row.flag('on'), row.raw('n')) for row in rows] == [
+        (False, None), (True, 3.0)]

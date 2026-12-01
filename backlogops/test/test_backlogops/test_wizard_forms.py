@@ -366,6 +366,19 @@ def test_seed_start_value(field: FormField, value: object) -> None:
     assert (ask.start_value, ask.default) == (value, field.ask.default)
 
 
+@pytest.mark.parametrize('value, start', [(30, 30.0), (True, None)])
+def test_float_seed_whole(value: object, start: Optional[float]) -> None:
+    """Test a float field starts on a whole number, not on a yes/no value.
+
+    A configuration file may hold a velocity written as 30, which is read
+    as an integer, and the field must still start on it.
+    """
+    ask = _seed_field(wf.number_field('n', 'Rate', default=0.0), value).ask
+    assert isinstance(ask, AskFloatField)
+    assert ask.start_value == start
+    assert isinstance(ask.start_value, (float, type(None)))
+
+
 def test_seed_path_start() -> None:
     """Test a path seed becomes the start value and keeps no default."""
     field = wf.path_field('p', 'File', kind=WizardPathKind.FILE)

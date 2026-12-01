@@ -82,6 +82,9 @@ COMPANY = SCHED + DONE
 NO_PERSONS = DONE
 """An empty persons matrix accepted as it is."""
 
+NO_TEAMS = DONE
+"""An empty teams matrix accepted as it is, which asks nothing more."""
+
 CSV_OPTS = [''] * 8
 """Blank answers for the CSV format encoding and seven option cells."""
 
@@ -209,6 +212,12 @@ def cell_start(request: MatrixRequest, row: int,
 def _answer_row(request: MatrixRequest, row: int,
                 values: list[Optional[PrefillValueType]]
                 ) -> list[Optional[AnswerCell]]:
-    """Return the answers of one matrix row holding the given values."""
-    return [answer_of(cell_at(request.ask_cells, CellPosition(row, column)),
-                      value) for column, value in enumerate(values)]
+    """Return the answers of one matrix row holding the given values.
+
+    A label cell, such as the label of a labelled matrix row, has no
+    answer, so its value is ignored.
+    """
+    cells = [cell_at(request.ask_cells, CellPosition(row, column))
+             for column in range(len(values))]
+    return [None if isinstance(cell, AskLabelCell) else answer_of(cell, value)
+            for cell, value in zip(cells, values)]

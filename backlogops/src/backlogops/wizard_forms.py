@@ -175,9 +175,14 @@ def _reseed_ask(ask: AskField, value: object) -> AskField:
 
 
 def _reseed_typed(ask: AskField, value: object) -> AskField:
-    """Return ask reseeded for the value-typed fields, else unchanged."""
-    if isinstance(ask, AskFloatField) and isinstance(value, float):
-        return replace(ask, start_value=value)
+    """Return ask reseeded for the value-typed fields, else unchanged.
+
+    A float field also starts on a whole number, such as a velocity read
+    as 30 from a configuration file, but not on a yes/no value.
+    """
+    if isinstance(ask, AskFloatField) and isinstance(value, (int, float)) \
+            and not isinstance(value, bool):
+        return replace(ask, start_value=float(value))
     if isinstance(ask, AskDateField) and isinstance(value, date):
         return replace(ask, start_value=value)
     if isinstance(ask, AskChoiceField) and isinstance(value, str) \

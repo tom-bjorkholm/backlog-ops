@@ -140,7 +140,7 @@ they are included as parts of README_pypi.md.
 
 ## Test summary
 
-- Test result: 3030 passed, 1 deselected in 75s (0:01:15)
+- Test result: 3042 passed, 1 deselected in 74s (0:01:14)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

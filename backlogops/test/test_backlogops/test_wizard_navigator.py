@@ -3,9 +3,10 @@
 
 The synthetic-body tests drive a counted-name body directly to check that
 going back pre-fills, that raising a count keeps the entered items and
-lowering it drops (and forgets) the surplus. The workforce tests check the
-same pre-filling and the ``default`` and ``backward`` parameters through
-:func:`available_teams_wizard`.
+lowering it drops (and forgets) the surplus, and a labelled-matrix body to
+check that a row added to a remembered matrix starts on its seed. The
+workforce tests check the same pre-filling and the ``default`` and
+``backward`` parameters through :func:`available_teams_wizard`.
 """
 
 # Copyright (c) 2026, Tom Björkholm
@@ -20,6 +21,8 @@ from backlogops.backlog_ops_wizard import available_teams_wizard
 from backlogops.person import Person
 from backlogops.team import Team
 from backlogops.work_hours import CompanyWorkHours, DEFAULT_WORK_WEEK
+from backlogops.wizard_forms import FormResult, number_field
+from backlogops.wizard_matrix import labelled_matrix
 from backlogops.wizard_navigator import _Navigator
 from .wizard_test_helpers import APPEND, DONE
 
@@ -137,12 +140,12 @@ def test_decrease_forgets() -> None:
 def test_back_prefill_name() -> None:
     """Test a re-asked persons matrix is pre-filled with the earlier answers.
 
-    The user fills the persons matrix, steps back to it from the team
-    count, and leaves the re-asked matrix blank, which keeps the
+    The user fills the persons matrix, steps back to it from the teams
+    matrix, and leaves the re-asked matrix blank, which keeps the
     pre-filled name and exception tick instead of re-entering them.
     """
     teams = _run(SCHED + DONE + [APPEND, 'Ada', ''] + DONE + [':b', '', '']
-                 + DONE + ['0'])
+                 + DONE + DONE)
     assert sorted(teams.persons) == ['ada']
 
 
@@ -160,14 +163,19 @@ def test_default_person() -> None:
     assert sorted(teams.persons) == ['ada']
 
 
-def test_default_team_form() -> None:
-    """Test a default team pre-fills its form and alias, kept when blank."""
+def test_default_team() -> None:
+    """Test a default team pre-fills its rows and alias, kept when blank.
+
+    There are no persons, so the team's members are not asked: blank
+    answers keep the teams matrix, the aliases matrix and the velocity
+    matrix row.
+    """
     company = CompanyWorkHours(work_hours=DEFAULT_WORK_WEEK, exceptions=[])
     team = Team(name='Phoenix', velocity=30.0, sum_fte_at_velocity=2.0,
                 sprint_length=15, aliases=['pnx'], members=[])
     default = AvailableTeams(persons={}, teams=[team],
                              company_work_hours=company)
-    teams = available_teams_wizard(_bridge(SCHED + [''] * 10), default=default)
+    teams = available_teams_wizard(_bridge(SCHED + [''] * 9), default=default)
     built = teams.teams[0]
     assert built.name == 'Phoenix'
     assert built.velocity == 30.0
@@ -185,3 +193,29 @@ def test_backward_opens_last() -> None:
     teams = available_teams_wizard(_bridge(['']), default=_one_person(),
                                    backward=True)
     assert sorted(teams.persons) == ['ada']
+
+
+def _velocity_body(nav: _Navigator, _default: Optional[object]) -> list[float]:
+    """Ask a count, a labelled matrix of a number per item, then a tail.
+
+    Item ``k`` of the matrix is seeded with the number ``k``.
+    """
+    count = nav.ask_int('How many', 0, 0)
+    names = [f'N{k}' for k in range(count)]
+    matrix = labelled_matrix('Q', [number_field('v', 'V')], 'Item', names)
+    rows = nav.ask_matrix(matrix, seed=[FormResult({'v': float(k)})
+                                        for k in range(count)])
+    nav.ask_text('Tail', default='T', allow_empty=True)
+    return [row.number('v') for row in rows]
+
+
+def test_added_row_seeded() -> None:
+    """Test a row added to a remembered labelled matrix starts on its seed.
+
+    The user answers the matrix of one item, steps back to the count and
+    raises it to two. The first row starts on the remembered answer and
+    the added second row on its seed, so blank answers keep both.
+    """
+    answers = ['1', '7', ':b', ':b', '2', '', '', '']
+    values = _Navigator(_bridge(answers)).run(_velocity_body)
+    assert values == [7.0, 1.0]

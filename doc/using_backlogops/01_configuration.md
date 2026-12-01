@@ -565,10 +565,9 @@ Builds a complete backlog-ops file interactively: whether remaining time
 estimates are also used, the workforce, the company calendar, named presets, levels,
 the guess for unestimated items, the status map, how the GUI shows the data,
 and the Jira connections, column maps and presets. Related questions are
-grouped onto single forms — the company's weekly work hours, a team's name,
-velocity and sprint length (in working days), and each Jira connection and
-preset — so in the GUI or textual interface you see them together and can
-fill them in any order before moving on. Dates are entered through a calendar
+grouped onto single forms — the company's weekly work hours, and each Jira
+connection and preset — so in the GUI or textual interface you see them
+together and can fill them in any order before moving on. Dates are entered through a calendar
 picker in the GUI. When you enter the start date of a period whose end date
 is required and still empty, the end date is filled in with the following
 day, so its calendar opens near the start date; a membership's end date is
@@ -586,6 +585,8 @@ many there are:
 - the persons, each with a box to tick when the person has vacations or other
   work-hour exceptions — the exceptions of each ticked person then follow in
   a matrix of their own;
+- the teams, a row per team name, so you see every team before entering
+  the details of any of them;
 - a team's members, with the full-time equivalent each works in the team and,
   if limited, the membership dates — at most one row per person;
 - the periods when a team's members work another full-time equivalent, all
@@ -599,10 +600,21 @@ the middle, type the items after it over it and delete the last row; in a
 status map you can instead blank out the file status name, since a row
 without one is ignored. On a plain console, where the input may be
 redirected, a matrix is asked one cell at a time, row by row, followed by a
-menu to append a row, delete the last row or finish. A team's sum of
-full-time equivalents for its velocity is asked after its members and
-defaults to the sum of their full-time equivalents; it must be positive. The
-default story points are asked as one form — whether to guess at all, and
+menu to append a row, delete the last row or finish.
+
+The teams are asked in three steps. First the teams matrix gives every team
+name. Then each team is asked in turn, in the order of the rows: its members,
+its members' full-time-equivalent periods and its aliases, each question
+naming the team. Last comes one matrix with a fixed row per team, the team
+name shown read-only in the first column, where you give each team's
+**velocity**, **sprint length** in working days and **sum of full-time
+equivalents** at that velocity — together they read as *Phoenix delivers 30
+story points per 10-day sprint with 4.5 full-time equivalents*. The sum of a
+new team starts as the sum of its members' full-time equivalents, and it must
+be positive. A matrix with a fixed row per team has no menu on a plain
+console; each cell is asked named by its team, such as *Phoenix, Velocity*.
+
+The default story points are asked as one form — whether to guess at all, and
 whether to fill in the levels between and beyond the ones you give — followed
 by a matrix of a level and its story points per row, which is skipped when
 you guess nothing.
@@ -611,8 +623,10 @@ The first form asks whether to also estimate in remaining time; story
 points stay in use either way. When you say no, nothing more is asked about
 remaining time. When you say yes, the same form asks the default focus
 factor and whether and how to guess, followed by a matrix of a level and its
-remaining time per row; each team form then also asks whether the team has
-a focus factor of its own. How levels are shown and whether an empty column
+remaining time per row; the teams matrix then also asks, in two columns,
+whether each team has a focus factor of its own and which. The focus factor
+cell starts on the default focus factor and is greyed out (and not asked on a
+plain console) while the team has none of its own. How levels are shown and whether an empty column
 is left out are asked together on one form, both for an output preset and
 for the GUI display. Each column renaming or reading table, and each Jira
 column map, starts its instruction by naming its table — backlog or

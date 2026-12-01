@@ -401,6 +401,13 @@
   * [jira\_editable\_fields](#backlogops.jira_write.jira_editable_fields)
 * [backlogops.wizard\_matrix](#backlogops.wizard_matrix)
   * [ListMatrix](#backlogops.wizard_matrix.ListMatrix)
+    * [label\_width](#backlogops.wizard_matrix.ListMatrix.label_width)
+    * [row\_name](#backlogops.wizard_matrix.ListMatrix.row_name)
+  * [LabelledMatrix](#backlogops.wizard_matrix.LabelledMatrix)
+    * [label\_width](#backlogops.wizard_matrix.LabelledMatrix.label_width)
+    * [row\_name](#backlogops.wizard_matrix.LabelledMatrix.row_name)
+    * [label\_cell](#backlogops.wizard_matrix.LabelledMatrix.label_cell)
+  * [labelled\_matrix](#backlogops.wizard_matrix.labelled_matrix)
   * [run\_matrix](#backlogops.wizard_matrix.run_matrix)
   * [each\_row](#backlogops.wizard_matrix.each_row)
   * [unique\_rule](#backlogops.wizard_matrix.unique_rule)
@@ -8888,7 +8895,15 @@ as a form. A rule checks what spans cells, such as an end date before its
 start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
 :func:`all_rules` build the common rules. A prefill derives defaults for
 other cells of a row from the cell just changed, such as an end date from
-its start date, as the prefill of a form does.
+its start date, as the prefill of a form does. A disabled function names
+the cells of a row that the other answers of that row make irrelevant,
+such as a focus factor the team does not have, so they are greyed out and
+not checked, as the disabled fields of a form are.
+
+A :class:`LabelledMatrix` asks one fixed row per label, such as one row
+per team, and shows each label as a read-only cell in a first column, so
+the user sees which item each row belongs to; its messages name a row by
+its label instead of its number.
 
 The rows can only grow or shrink at the end, so the position of a row never
 changes while the matrix is asked. A seed row whose choice is no longer
@@ -8919,6 +8934,96 @@ A list matrix: its question, columns, row limits, rule and prefill.
   into other cells of that row. It owns idempotency, so it
   should only offer a value it means to fill in. A prefill is
   a live-editing convenience that a bridge may not apply.
+- `disabled` - Given the values of a row, returns the keys of the
+  cells of that row that are irrelevant. Those cells are
+  disabled and their own problems are not reported.
+
+<a id="backlogops.wizard_matrix.ListMatrix.label_width"></a>
+
+#### label\_width
+
+```python
+@property
+def label_width() -> int
+```
+
+Return the number of label columns left of the field columns.
+
+<a id="backlogops.wizard_matrix.ListMatrix.row_name"></a>
+
+#### row\_name
+
+```python
+def row_name(index: int) -> str
+```
+
+Return the name of item row ``index`` in messages, as 'Row 2'.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix"></a>
+
+## LabelledMatrix Objects
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class LabelledMatrix(ListMatrix)
+```
+
+A matrix of one fixed row per label, shown in a read-only column.
+
+Build it with :func:`labelled_matrix`, which fixes the number of rows
+to the number of labels.
+
+**Attributes**:
+
+- `label_header` - The header of the label column, left of the fields.
+- `row_labels` - The label of each item row, such as a team name.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix.label_width"></a>
+
+#### label\_width
+
+```python
+@property
+def label_width() -> int
+```
+
+Return the number of label columns left of the field columns.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix.row_name"></a>
+
+#### row\_name
+
+```python
+def row_name(index: int) -> str
+```
+
+Return the name of item row ``index`` in messages: its label.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix.label_cell"></a>
+
+#### label\_cell
+
+```python
+def label_cell(index: int) -> AskLabelCell
+```
+
+Return the label of item row ``index``, or the header for -1.
+
+<a id="backlogops.wizard_matrix.labelled_matrix"></a>
+
+#### labelled\_matrix
+
+```python
+def labelled_matrix(
+    question: str,
+    columns: Sequence[FormField],
+    label_header: str,
+    row_labels: Sequence[str],
+    rule: Callable[[list[FormResult]], Optional[str]] = _no_rows_rule
+) -> LabelledMatrix
+```
+
+Return a matrix of exactly one row per label, labels shown first.
 
 <a id="backlogops.wizard_matrix.run_matrix"></a>
 
@@ -9688,9 +9793,11 @@ The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members, full-time-equivalent
 exceptions and aliases of a team) are each asked as one list matrix, where
 the user sees every item and adds or deletes rows. Entering a start date
-fills an empty end date with the following day. The teams themselves are
-asked by first requesting a count and then collecting exactly that many
-teams, so there are no open-ended "add another?" prompts.
+fills an empty end date with the following day. The teams are asked the
+same way: first one matrix of every team name, so the user sees which
+teams there are, then the members of each team, one team at a time with
+the team named in each question, and finally one matrix with a row per
+team for its velocity, sprint length and sum of full-time equivalents.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in

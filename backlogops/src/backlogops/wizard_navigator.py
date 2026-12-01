@@ -257,10 +257,16 @@ class _Navigator:
 
     def ask_matrix(self, matrix: ListMatrix, *,
                    seed: Sequence[FormResult] = ()) -> list[FormResult]:
-        """Ask a list matrix on one screen, pre-filled from seed rows."""
+        """Ask a list matrix on one screen, pre-filled from seed rows.
+
+        A remembered answer with fewer rows than the matrix requires, such
+        as a labelled matrix of one row per team after a team was added,
+        is completed from the seed rows, so a new row starts on its seed.
+        """
         def ask(sd: object, _bw: bool) -> object:
             pre = sd if isinstance(sd, list) else []
-            return run_matrix(self._ui, matrix, pre)
+            return run_matrix(self._ui, matrix,
+                              pre + list(seed)[len(pre):matrix.min_rows])
         result = self._ask(ask, list(seed))
         assert isinstance(result, list)
         return result

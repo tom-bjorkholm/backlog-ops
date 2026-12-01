@@ -20,13 +20,13 @@ from backlogops import BacklogOpsConfig, DefaultStoryPoints, LevelDisplay, \
     RemainingTimeConfig
 from backlogops.backlog_ops_wizard import backlog_ops_wizard
 from backlogops.estimate_wizard import _POINTS_KIND, _is_duration, \
-    _read_def_points, _read_guess, _remaining_rule, _team_focus_rule, \
+    _read_def_points, _read_guess, _remaining_rule, _team_focus_off, \
     _time_kind
 from backlogops.no_text_io import NoTextIO
 from backlogops.wizard_forms import FormResult
 from .shared_test_data import def_times
 from .wizard_test_helpers import APPEND, COMPANY, CSV_OPTS, DONE, GUI_KEEP, \
-    GUI_MAPS_KEEP, JIRA_SKIP, LEVELS_KEEP, MAPS_KEEP, NO_PERSONS, \
+    GUI_MAPS_KEEP, JIRA_SKIP, LEVELS_KEEP, MAPS_KEEP, NO_PERSONS, NO_TEAMS, \
     POINTS_SKIP, REMAINING_OFF, STATUS_KEEP, MatrixScript, bridge, \
     cell_start, keep_matrix
 
@@ -34,37 +34,38 @@ AFTER_TEAMS = (['0', '0'] + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
                + GUI_MAPS_KEEP + JIRA_SKIP)
 """No presets, then every later stage of the wizard kept at its default."""
 
-NO_TEAMS = COMPANY + NO_PERSONS + ['0'] + AFTER_TEAMS
+NO_WORKFORCE = COMPANY + NO_PERSONS + NO_TEAMS + AFTER_TEAMS
 """A workforce of no persons and no teams, then every later default."""
 
-TEAM_END = DONE + [''] + DONE
-"""No FTE exceptions, the default FTE sum and no aliases."""
+TEAM_END = DONE + DONE + [''] * 3
+"""No FTE exceptions and no aliases, then the team's velocity row kept."""
 
 
-def one_team(team_form: list[str]) -> list[str]:
+def one_team(team_row: list[str]) -> list[str]:
     """Return the answers of a workforce of Ada in one team, then defaults.
 
     Args:
-        team_form: The answers of the team form: name, velocity, sprint
-            length, and the focus fields when they are asked.
+        team_row: The answers of the team's row of the teams matrix: the
+            name, and the focus cells when they are asked and enabled.
 
     Returns:
         The answers from the company work hours to the end of the wizard.
     """
-    return (COMPANY + [APPEND, 'Ada', ''] + DONE + ['1'] + team_form
+    return (COMPANY + [APPEND, 'Ada', ''] + DONE + [APPEND] + team_row + DONE
             + [APPEND, 'ada', '', '', ''] + DONE + TEAM_END + AFTER_TEAMS)
 
 
-def kept_team(team_form: list[str]) -> list[str]:
+def kept_team(team_row: list[str]) -> list[str]:
     """Return the answers keeping a stored workforce of Ada in one team.
 
     Args:
-        team_form: The answers of the team form, as for :func:`one_team`.
+        team_row: The answers of the team's row of the teams matrix, as
+            for :func:`one_team`.
 
     Returns:
         The answers from the company work hours to the end of the wizard.
     """
-    return (COMPANY + keep_matrix(1, 2) + [''] + team_form
+    return (COMPANY + keep_matrix(1, 2) + team_row + DONE
             + keep_matrix(1, 4) + TEAM_END + AFTER_TEAMS)
 
 
@@ -171,15 +172,14 @@ def test_remaining_rule(values: dict[str, object], disabled: set[str]) -> None:
     ({}, {'focus'}),
     ({'own_focus': False}, {'focus'}),
     ({'own_focus': True}, set())])
-def test_team_focus_rule(values: dict[str, object],
-                         disabled: set[str]) -> None:
-    """Test the team form asks a focus factor only for a team's own."""
-    assert _team_focus_rule(FormResult(values)) == (None, disabled)
+def test_team_focus_off(values: dict[str, object], disabled: set[str]) -> None:
+    """Test a team row asks a focus factor only for a team's own."""
+    assert _team_focus_off(FormResult(values)) == disabled
 
 
 def test_remaining_off() -> None:
     """Test not also estimating in remaining time leaves it unused."""
-    config = backlog_ops_wizard(bridge(REMAINING_OFF + NO_TEAMS))
+    config = backlog_ops_wizard(bridge(REMAINING_OFF + NO_WORKFORCE))
     remaining = config.remaining_time
     assert remaining.enable_remaining_time is False
     assert not remaining.levels
@@ -188,7 +188,7 @@ def test_remaining_off() -> None:
 
 def test_remaining_no_guess() -> None:
     """Test remaining time can be used without a guess by level."""
-    answers = ['y', '0.5', ''] + NO_TEAMS
+    answers = ['y', '0.5', ''] + NO_WORKFORCE
     remaining = backlog_ops_wizard(bridge(answers)).remaining_time
     assert remaining.enable_remaining_time is True
     assert remaining.default_focus_factor == 0.5
@@ -204,7 +204,7 @@ def test_remaining_table() -> None:
     questions are left at yes, so level 2 is guessed at between.
     """
     fill = ['y', '', 'y', '', '', '1', '2:00:00', '3', '1d 0:00:00', '']
-    remaining = backlog_ops_wizard(bridge(fill + NO_TEAMS)).remaining_time
+    remaining = backlog_ops_wizard(bridge(fill + NO_WORKFORCE)).remaining_time
     assert remaining.enable_remaining_time is True
     assert remaining.default_focus_factor == 0.3
     assert [(one.level, one.remaining_time) for one in remaining.levels] \
@@ -217,8 +217,8 @@ def test_remaining_table() -> None:
 def test_remaining_seeded() -> None:
     """Test stored remaining time pre-fills the form and the matrix."""
     fill = ['y', '0.4', 'y', 'n', 'n', '5', '3:00:00', '']
-    first = backlog_ops_wizard(bridge(fill + NO_TEAMS))
-    kept = [''] * 5 + keep_matrix(1, 2) + NO_TEAMS
+    first = backlog_ops_wizard(bridge(fill + NO_WORKFORCE))
+    kept = [''] * 5 + keep_matrix(1, 2) + NO_WORKFORCE
     again = backlog_ops_wizard(bridge(kept), default=first).remaining_time
     assert again.enable_remaining_time is True
     assert again.default_focus_factor == 0.4
@@ -232,7 +232,7 @@ def test_focus_out_of_range() -> None:
     Zero and 3.5 are outside the range from 0.005 to 3.0, which the
     question names, and 2.5 is inside it.
     """
-    answers = ['y', '0', '3.5', '2.5', ''] + NO_TEAMS
+    answers = ['y', '0', '3.5', '2.5', ''] + NO_WORKFORCE
     shown = io.StringIO()
     stdin = io.StringIO('\n'.join(answers) + '\n')
     config = backlog_ops_wizard(WizardUiBridgeConsole(shown, stdin,
@@ -243,15 +243,19 @@ def test_focus_out_of_range() -> None:
 
 def test_team_own_focus() -> None:
     """Test a team is asked for, and keeps, a focus factor of its own."""
-    team_form = ['T', '', '', 'y', '0.6']
-    config = backlog_ops_wizard(bridge(['y', '', ''] + one_team(team_form)))
+    team_row = ['T', 'y', '0.6']
+    config = backlog_ops_wizard(bridge(['y', '', ''] + one_team(team_row)))
     assert config.available_teams.teams[0].focus_factor == 0.6
 
 
 def test_team_default_focus() -> None:
-    """Test a team without a focus factor of its own stores none."""
-    team_form = ['T', '', '', '']
-    config = backlog_ops_wizard(bridge(['y', '', ''] + one_team(team_form)))
+    """Test a team without a focus factor of its own stores none.
+
+    The focus factor cell of the team is then disabled, so the console
+    does not ask it.
+    """
+    team_row = ['T', '']
+    config = backlog_ops_wizard(bridge(['y', '', ''] + one_team(team_row)))
     assert config.available_teams.teams[0].focus_factor is None
 
 
@@ -261,10 +265,10 @@ def test_team_focus_not_asked() -> None:
     A team that had a focus factor of its own keeps it, because nothing
     was asked about it.
     """
-    team_form = ['T', '', '', 'y', '0.6']
-    first = backlog_ops_wizard(bridge(['y', '', ''] + one_team(team_form)))
+    team_row = ['T', 'y', '0.6']
+    first = backlog_ops_wizard(bridge(['y', '', ''] + one_team(team_row)))
     first.remaining_time = RemainingTimeConfig(stderr_file=NoTextIO())
-    kept = REMAINING_OFF + kept_team(['', '', ''])
+    kept = REMAINING_OFF + kept_team([''])
     again = backlog_ops_wizard(bridge(kept), default=first)
     assert again.remaining_time.enable_remaining_time is False
     assert again.available_teams.teams[0].focus_factor == 0.6
@@ -272,8 +276,8 @@ def test_team_focus_not_asked() -> None:
 
 def _output_run(display: list[str]) -> BacklogOpsConfig:
     """Return a configuration of one output preset and the given GUI."""
-    answers = (REMAINING_OFF + COMPANY + NO_PERSONS
-               + ['0', '0', '1', 'out1', '1']
+    answers = (REMAINING_OFF + COMPANY + NO_PERSONS + NO_TEAMS
+               + ['0', '1', 'out1', '1']
                + CSV_OPTS + MAPS_KEEP + ['numeric', 'y'] + LEVELS_KEEP
                + POINTS_SKIP + STATUS_KEEP + MAPS_KEEP + display + JIRA_SKIP)
     return backlog_ops_wizard(bridge(answers))

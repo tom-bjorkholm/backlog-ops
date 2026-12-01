@@ -724,7 +724,7 @@
   * [\_remaining\_seed](#backlogops.estimate_wizard._remaining_seed)
   * [\_build\_remaining](#backlogops.estimate_wizard._build_remaining)
   * [\_team\_focus\_fields](#backlogops.estimate_wizard._team_focus_fields)
-  * [\_team\_focus\_rule](#backlogops.estimate_wizard._team_focus_rule)
+  * [\_team\_focus\_off](#backlogops.estimate_wizard._team_focus_off)
   * [\_team\_focus\_seed](#backlogops.estimate_wizard._team_focus_seed)
   * [\_team\_focus](#backlogops.estimate_wizard._team_focus)
 * [backlogops.remaining\_time\_config](#backlogops.remaining_time_config)
@@ -971,7 +971,15 @@
   * [\_HEADER\_ROWS](#backlogops.wizard_matrix._HEADER_ROWS)
   * [\_CONSOLE](#backlogops.wizard_matrix._CONSOLE)
   * [\_no\_rows\_rule](#backlogops.wizard_matrix._no_rows_rule)
+  * [\_none\_disabled](#backlogops.wizard_matrix._none_disabled)
   * [ListMatrix](#backlogops.wizard_matrix.ListMatrix)
+    * [label\_width](#backlogops.wizard_matrix.ListMatrix.label_width)
+    * [row\_name](#backlogops.wizard_matrix.ListMatrix.row_name)
+  * [LabelledMatrix](#backlogops.wizard_matrix.LabelledMatrix)
+    * [label\_width](#backlogops.wizard_matrix.LabelledMatrix.label_width)
+    * [row\_name](#backlogops.wizard_matrix.LabelledMatrix.row_name)
+    * [label\_cell](#backlogops.wizard_matrix.LabelledMatrix.label_cell)
+  * [labelled\_matrix](#backlogops.wizard_matrix.labelled_matrix)
   * [run\_matrix](#backlogops.wizard_matrix.run_matrix)
   * [\_fits](#backlogops.wizard_matrix._fits)
   * [\_request](#backlogops.wizard_matrix._request)
@@ -980,6 +988,10 @@
   * [\_name\_cell](#backlogops.wizard_matrix._name_cell)
   * [\_validate](#backlogops.wizard_matrix._validate)
   * [\_prefills](#backlogops.wizard_matrix._prefills)
+  * [\_disabled\_cells](#backlogops.wizard_matrix._disabled_cells)
+  * [\_off\_columns](#backlogops.wizard_matrix._off_columns)
+  * [\_position](#backlogops.wizard_matrix._position)
+  * [\_row\_of](#backlogops.wizard_matrix._row_of)
   * [\_items](#backlogops.wizard_matrix._items)
   * [\_input](#backlogops.wizard_matrix._input)
   * [\_problem](#backlogops.wizard_matrix._problem)
@@ -1087,12 +1099,16 @@
   * [\_COMPANY\_QUESTION](#backlogops.backlog_ops_wizard._COMPANY_QUESTION)
   * [\_PERIODS\_QUESTION](#backlogops.backlog_ops_wizard._PERIODS_QUESTION)
   * [\_PERSONS\_QUESTION](#backlogops.backlog_ops_wizard._PERSONS_QUESTION)
+  * [\_TEAMS\_QUESTION](#backlogops.backlog_ops_wizard._TEAMS_QUESTION)
   * [\_MEMBERS\_QUESTION](#backlogops.backlog_ops_wizard._MEMBERS_QUESTION)
   * [\_FTE\_QUESTION](#backlogops.backlog_ops_wizard._FTE_QUESTION)
   * [\_ALIASES\_QUESTION](#backlogops.backlog_ops_wizard._ALIASES_QUESTION)
+  * [\_VELOCITY\_QUESTION](#backlogops.backlog_ops_wizard._VELOCITY_QUESTION)
   * [\_MAX\_PERIODS](#backlogops.backlog_ops_wizard._MAX_PERIODS)
   * [\_MAX\_PERSONS](#backlogops.backlog_ops_wizard._MAX_PERSONS)
   * [\_MAX\_ALIASES](#backlogops.backlog_ops_wizard._MAX_ALIASES)
+  * [\_MAX\_TEAMS](#backlogops.backlog_ops_wizard._MAX_TEAMS)
+  * [\_SPRINT\_DAYS](#backlogops.backlog_ops_wizard._SPRINT_DAYS)
   * [\_build\_company](#backlogops.backlog_ops_wizard._build_company)
   * [\_schedule\_fields](#backlogops.backlog_ops_wizard._schedule_fields)
   * [\_company\_seed](#backlogops.backlog_ops_wizard._company_seed)
@@ -1108,11 +1124,14 @@
   * [\_person\_row](#backlogops.backlog_ops_wizard._person_row)
   * [\_ask\_person](#backlogops.backlog_ops_wizard._ask_person)
   * [\_build\_teams](#backlogops.backlog_ops_wizard._build_teams)
-  * [\_team\_fields](#backlogops.backlog_ops_wizard._team_fields)
-  * [\_team\_seed](#backlogops.backlog_ops_wizard._team_seed)
+  * [\_teams\_matrix](#backlogops.backlog_ops_wizard._teams_matrix)
+  * [\_team\_row](#backlogops.backlog_ops_wizard._team_row)
   * [\_ask\_team](#backlogops.backlog_ops_wizard._ask_team)
-  * [\_ask\_sum\_fte](#backlogops.backlog_ops_wizard._ask_sum_fte)
+  * [\_new\_team](#backlogops.backlog_ops_wizard._new_team)
+  * [\_velocity\_matrix](#backlogops.backlog_ops_wizard._velocity_matrix)
+  * [\_velocity\_row](#backlogops.backlog_ops_wizard._velocity_row)
   * [\_sum\_fte\_rule](#backlogops.backlog_ops_wizard._sum_fte_rule)
+  * [\_with\_velocity](#backlogops.backlog_ops_wizard._with_velocity)
   * [\_build\_aliases](#backlogops.backlog_ops_wizard._build_aliases)
   * [\_build\_members](#backlogops.backlog_ops_wizard._build_members)
   * [\_members\_matrix](#backlogops.backlog_ops_wizard._members_matrix)
@@ -5064,6 +5083,10 @@ def ask_matrix(matrix: ListMatrix, *,
 ```
 
 Ask a list matrix on one screen, pre-filled from seed rows.
+
+A remembered answer with fewer rows than the matrix requires, such
+as a labelled matrix of one row per team after a team was added,
+is completed from the seed rows, so a new row starts on its seed.
 
 <a id="backlogops.wizard_navigator._Navigator.ask_preset_name"></a>
 
@@ -12735,20 +12758,21 @@ which is only asked for when there is a guess to make.
 def _team_focus_fields(default: float) -> list[FormField]
 ```
 
-Return the fields asking whether and which own focus factor.
+Return the columns asking whether and which own focus factor.
 
-<a id="backlogops.estimate_wizard._team_focus_rule"></a>
+<a id="backlogops.estimate_wizard._team_focus_off"></a>
 
-#### \_team\_focus\_rule
+#### \_team\_focus\_off
 
 ```python
-def _team_focus_rule(values: FormResult) -> tuple[Optional[str], set[str]]
+def _team_focus_off(values: FormResult) -> set[str]
 ```
 
-Disable the focus factor when the team has none of its own.
+Return the focus factor key when the team has none of its own.
 
-A team form that does not ask for a focus factor has no answer to
-the question, which counts as having none of its own.
+The focus factor cell of such a team row is then disabled. A row that
+does not ask for a focus factor has no answer to the question, which
+counts as having none of its own.
 
 <a id="backlogops.estimate_wizard._team_focus_seed"></a>
 
@@ -12768,7 +12792,7 @@ Return the values of the focus fields of a stored team.
 def _team_focus(values: FormResult) -> Optional[float]
 ```
 
-Return the own focus factor a team form gives, or None.
+Return the own focus factor a teams matrix row gives, or None.
 
 <a id="backlogops.remaining_time_config"></a>
 
@@ -16423,7 +16447,15 @@ as a form. A rule checks what spans cells, such as an end date before its
 start date or a name used twice; :func:`each_row`, :func:`unique_rule` and
 :func:`all_rules` build the common rules. A prefill derives defaults for
 other cells of a row from the cell just changed, such as an end date from
-its start date, as the prefill of a form does.
+its start date, as the prefill of a form does. A disabled function names
+the cells of a row that the other answers of that row make irrelevant,
+such as a focus factor the team does not have, so they are greyed out and
+not checked, as the disabled fields of a form are.
+
+A :class:`LabelledMatrix` asks one fixed row per label, such as one row
+per team, and shows each label as a read-only cell in a first column, so
+the user sees which item each row belongs to; its messages name a row by
+its label instead of its number.
 
 The rows can only grow or shrink at the end, so the position of a row never
 changes while the matrix is asked. A seed row whose choice is no longer
@@ -16451,6 +16483,16 @@ def _no_rows_rule(_rows: list[FormResult]) -> Optional[str]
 
 Report no problem that spans cells.
 
+<a id="backlogops.wizard_matrix._none_disabled"></a>
+
+#### \_none\_disabled
+
+```python
+def _none_disabled(_row: FormResult) -> set[str]
+```
+
+Disable no cell of a row.
+
 <a id="backlogops.wizard_matrix.ListMatrix"></a>
 
 ## ListMatrix Objects
@@ -16476,6 +16518,96 @@ A list matrix: its question, columns, row limits, rule and prefill.
   into other cells of that row. It owns idempotency, so it
   should only offer a value it means to fill in. A prefill is
   a live-editing convenience that a bridge may not apply.
+- `disabled` - Given the values of a row, returns the keys of the
+  cells of that row that are irrelevant. Those cells are
+  disabled and their own problems are not reported.
+
+<a id="backlogops.wizard_matrix.ListMatrix.label_width"></a>
+
+#### label\_width
+
+```python
+@property
+def label_width() -> int
+```
+
+Return the number of label columns left of the field columns.
+
+<a id="backlogops.wizard_matrix.ListMatrix.row_name"></a>
+
+#### row\_name
+
+```python
+def row_name(index: int) -> str
+```
+
+Return the name of item row ``index`` in messages, as 'Row 2'.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix"></a>
+
+## LabelledMatrix Objects
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class LabelledMatrix(ListMatrix)
+```
+
+A matrix of one fixed row per label, shown in a read-only column.
+
+Build it with :func:`labelled_matrix`, which fixes the number of rows
+to the number of labels.
+
+**Attributes**:
+
+- `label_header` - The header of the label column, left of the fields.
+- `row_labels` - The label of each item row, such as a team name.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix.label_width"></a>
+
+#### label\_width
+
+```python
+@property
+def label_width() -> int
+```
+
+Return the number of label columns left of the field columns.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix.row_name"></a>
+
+#### row\_name
+
+```python
+def row_name(index: int) -> str
+```
+
+Return the name of item row ``index`` in messages: its label.
+
+<a id="backlogops.wizard_matrix.LabelledMatrix.label_cell"></a>
+
+#### label\_cell
+
+```python
+def label_cell(index: int) -> AskLabelCell
+```
+
+Return the label of item row ``index``, or the header for -1.
+
+<a id="backlogops.wizard_matrix.labelled_matrix"></a>
+
+#### labelled\_matrix
+
+```python
+def labelled_matrix(
+    question: str,
+    columns: Sequence[FormField],
+    label_header: str,
+    row_labels: Sequence[str],
+    rule: Callable[[list[FormResult]], Optional[str]] = _no_rows_rule
+) -> LabelledMatrix
+```
+
+Return a matrix of exactly one row per label, labels shown first.
 
 <a id="backlogops.wizard_matrix.run_matrix"></a>
 
@@ -16531,22 +16663,24 @@ Return the dimensions of a matrix with ``items`` item rows.
 #### \_cell\_at
 
 ```python
-def _cell_at(columns: Sequence[FormField], rows: Sequence[FormResult],
+def _cell_at(matrix: ListMatrix, rows: Sequence[FormResult],
              position: CellPosition) -> AskCell
 ```
 
-Return the header label, or the item cell on its seed value.
+Return a header or row label, or the item cell on its seed value.
 
 <a id="backlogops.wizard_matrix._name_cell"></a>
 
 #### \_name\_cell
 
 ```python
-def _name_cell(columns: Sequence[FormField], _answers: AnswerCells,
+def _name_cell(matrix: ListMatrix, _answers: AnswerCells,
                position: CellPosition) -> str
 ```
 
-Name a cell by its item number and column, as in 'Row 2, Name'.
+Name a cell by its row and column, as in 'Row 2, Name'.
+
+A labelled row is named by its label, as in 'Phoenix, Velocity'.
 
 <a id="backlogops.wizard_matrix._validate"></a>
 
@@ -16573,15 +16707,59 @@ Translate the prefill's key requests into cells of the changed row.
 Only a change of an item cell offers prefills, so with no changed cell
 there are none.
 
+<a id="backlogops.wizard_matrix._disabled_cells"></a>
+
+#### \_disabled\_cells
+
+```python
+def _disabled_cells(matrix: ListMatrix,
+                    items: list[list[AnswerCell]]) -> tuple[CellPosition, ...]
+```
+
+Return the position of every cell its row makes irrelevant.
+
+<a id="backlogops.wizard_matrix._off_columns"></a>
+
+#### \_off\_columns
+
+```python
+def _off_columns(matrix: ListMatrix, item: list[AnswerCell]) -> list[int]
+```
+
+Return the field column index of each disabled cell of an item row.
+
+<a id="backlogops.wizard_matrix._position"></a>
+
+#### \_position
+
+```python
+def _position(matrix: ListMatrix, index: int, column: int) -> CellPosition
+```
+
+Return the matrix position of a field column of item row ``index``.
+
+<a id="backlogops.wizard_matrix._row_of"></a>
+
+#### \_row\_of
+
+```python
+def _row_of(matrix: ListMatrix, item: list[AnswerCell]) -> FormResult
+```
+
+Return the typed values of an item row, keyed by column key.
+
 <a id="backlogops.wizard_matrix._items"></a>
 
 #### \_items
 
 ```python
-def _items(answers: AnswerCells) -> list[list[AnswerCell]]
+def _items(matrix: ListMatrix, cells: AnswerCells) -> list[list[AnswerCell]]
 ```
 
-Return the answers of the item rows, below the header.
+Return the answers of the field cells of the item rows.
+
+The header row and the label column are left out, since only the
+field cells hold answers.
 
 <a id="backlogops.wizard_matrix._input"></a>
 
@@ -16612,11 +16790,13 @@ first invalid cell, and only when every cell is valid the rule.
 #### \_cell\_errors
 
 ```python
-def _cell_errors(columns: Sequence[FormField],
+def _cell_errors(matrix: ListMatrix,
                  items: list[list[AnswerCell]]) -> dict[CellPosition, str]
 ```
 
-Return the named own problem of each invalid cell, in row order.
+Return the named own problem of each enabled invalid cell, in order.
+
+A disabled cell is irrelevant, so its own problem is not reported.
 
 <a id="backlogops.wizard_matrix.each_row"></a>
 
@@ -17415,6 +17595,9 @@ def _reseed_typed(ask: AskField, value: object) -> AskField
 
 Return ask reseeded for the value-typed fields, else unchanged.
 
+A float field also starts on a whole number, such as a velocity read
+as 30 from a configuration file, but not on a yes/no value.
+
 <a id="backlogops.wizard_forms._clamped_int"></a>
 
 #### \_clamped\_int
@@ -17875,9 +18058,11 @@ The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members, full-time-equivalent
 exceptions and aliases of a team) are each asked as one list matrix, where
 the user sees every item and adds or deletes rows. Entering a start date
-fills an empty end date with the following day. The teams themselves are
-asked by first requesting a count and then collecting exactly that many
-teams, so there are no open-ended "add another?" prompts.
+fills an empty end date with the following day. The teams are asked the
+same way: first one matrix of every team name, so the user sees which
+teams there are, then the members of each team, one team at a time with
+the team named in each question, and finally one matrix with a row per
+team for its velocity, sprint length and sum of full-time equivalents.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in
@@ -18111,23 +18296,35 @@ Instruction shown above the company periods matrix.
 
 Instruction shown above the persons matrix.
 
+<a id="backlogops.backlog_ops_wizard._TEAMS_QUESTION"></a>
+
+#### \_TEAMS\_QUESTION
+
+Instruction shown above the teams matrix.
+
 <a id="backlogops.backlog_ops_wizard._MEMBERS_QUESTION"></a>
 
 #### \_MEMBERS\_QUESTION
 
-Instruction shown above the team members matrix.
+Instruction shown above a team members matrix, naming the team.
 
 <a id="backlogops.backlog_ops_wizard._FTE_QUESTION"></a>
 
 #### \_FTE\_QUESTION
 
-Instruction shown above the team full-time-equivalent exceptions.
+Instruction shown above a team's full-time-equivalent exceptions.
 
 <a id="backlogops.backlog_ops_wizard._ALIASES_QUESTION"></a>
 
 #### \_ALIASES\_QUESTION
 
-Instruction shown above the team aliases matrix.
+Instruction shown above a team aliases matrix, naming the team.
+
+<a id="backlogops.backlog_ops_wizard._VELOCITY_QUESTION"></a>
+
+#### \_VELOCITY\_QUESTION
+
+Instruction shown above the velocity matrix of a row per team.
 
 <a id="backlogops.backlog_ops_wizard._MAX_PERIODS"></a>
 
@@ -18146,6 +18343,18 @@ Upper bound on the number of persons in the persons matrix.
 #### \_MAX\_ALIASES
 
 Upper bound on the number of aliases of one team.
+
+<a id="backlogops.backlog_ops_wizard._MAX_TEAMS"></a>
+
+#### \_MAX\_TEAMS
+
+Upper bound on the number of teams in the teams matrix.
+
+<a id="backlogops.backlog_ops_wizard._SPRINT_DAYS"></a>
+
+#### \_SPRINT\_DAYS
+
+The sprint length in working days that a new team starts with.
 
 <a id="backlogops.backlog_ops_wizard._build_company"></a>
 
@@ -18314,88 +18523,125 @@ def _build_teams(nav: _Navigator, person_names: list[str],
                  focus: Optional[float]) -> list[Team]
 ```
 
-Ask for a counted list of teams and their memberships.
+Ask the teams matrix, the members of each team, then the velocities.
 
-<a id="backlogops.backlog_ops_wizard._team_fields"></a>
+The teams matrix shows every team at once. The members, the
+full-time-equivalent exceptions and the aliases of each team then
+follow, one team at a time in row order, and finally one matrix with a
+row per team asks the velocities. A stored team seeds the team at its
+position, and nothing more is asked when there are no teams.
 
-#### \_team\_fields
+<a id="backlogops.backlog_ops_wizard._teams_matrix"></a>
 
-```python
-def _team_fields(focus: Optional[float]) -> list[FormField]
-```
-
-Return the fields of the team form.
-
-The team name, the velocity and the sprint length are asked together,
-followed by whether the team has a focus factor of its own and which,
-when ``focus`` is the default focus factor rather than None. The
-members, the full-time-equivalent sum and the aliases are asked after
-the form.
-
-<a id="backlogops.backlog_ops_wizard._team_seed"></a>
-
-#### \_team\_seed
+#### \_teams\_matrix
 
 ```python
-def _team_seed(team: Optional[Team]) -> Optional[FormResult]
+def _teams_matrix(focus: Optional[float]) -> ListMatrix
 ```
 
-Return the team form values from a team.
+Return the matrix of team names, one team per row.
+
+When ``focus`` is the default focus factor rather than None, each row
+also asks whether the team has a focus factor of its own and which;
+the focus factor cell is disabled while the team has none of its own.
+
+<a id="backlogops.backlog_ops_wizard._team_row"></a>
+
+#### \_team\_row
+
+```python
+def _team_row(team: Team) -> FormResult
+```
+
+Return the teams matrix row of a stored team.
 
 <a id="backlogops.backlog_ops_wizard._ask_team"></a>
 
 #### \_ask\_team
 
 ```python
-def _ask_team(nav: _Navigator,
-              person_names: list[str],
-              seed: Optional[Team] = None,
-              *,
-              focus: Optional[float] = None) -> Team
+def _ask_team(nav: _Navigator, person_names: list[str], focus: Optional[float],
+              item: Optional[tuple[FormResult, Optional[Team]]]) -> Team
 ```
 
-Ask one team: its form, members, sum-FTE and aliases.
+Ask the members and aliases of the team of one teams matrix row.
 
-The name, velocity and sprint length are one form, with the own focus
-factor when ``focus`` is the default one rather than None. The members
-and their full-time-equivalent exceptions follow in a sub-level of
-their own, so the questions after them keep their place when there is
-no person to choose. Then the full-time-equivalent sum (which defaults
-to the sum of the members' full-time equivalents) and the aliases are
-asked. A team not asked for a focus factor keeps the one it had.
+The item is the row and the stored team at its position, if any. The
+members and their full-time-equivalent exceptions are asked in a
+sub-level of their own, so the aliases keep their place when there is
+no person to choose. The velocity, the sprint length and the sum of
+full-time equivalents are those of the stored team, or for a new team
+the defaults and the sum of its members' full-time equivalents; they
+are the start values of the velocity matrix. A team not asked for a
+focus factor keeps the one it had. A plain team is returned, also when
+the stored team is a configuration subclass of it.
 
-<a id="backlogops.backlog_ops_wizard._ask_sum_fte"></a>
+<a id="backlogops.backlog_ops_wizard._new_team"></a>
 
-#### \_ask\_sum\_fte
+#### \_new\_team
 
 ```python
-def _ask_sum_fte(nav: _Navigator, velocity: float, members: list[Membership],
-                 seed: Optional[float]) -> float
+def _new_team(name: str, members: list[Membership]) -> Team
 ```
 
-Ask the sum of full-time equivalents that matches the velocity.
+Return a new team with the default velocity and sprint length.
 
-It defaults to the sum of the members' full-time equivalents, rounded
-to hide floating-point noise, and starts on the stored sum when there
-is one. Its question names the velocity. The sum must be positive, so
-a team without members must be given one.
+Its sum of full-time equivalents is the sum of the members' full-time
+equivalents, rounded to hide floating-point noise. The sum starts on
+0.0, so a team without members also gets a float sum.
+
+<a id="backlogops.backlog_ops_wizard._velocity_matrix"></a>
+
+#### \_velocity\_matrix
+
+```python
+def _velocity_matrix(teams: list[Team]) -> LabelledMatrix
+```
+
+Return the matrix of a row per team asking its velocity.
+
+The team name is a read-only label, followed by the velocity, the
+sprint length and the sum of full-time equivalents at that velocity.
+
+<a id="backlogops.backlog_ops_wizard._velocity_row"></a>
+
+#### \_velocity\_row
+
+```python
+def _velocity_row(team: Team) -> FormResult
+```
+
+Return the velocity matrix row that starts on a team's values.
 
 <a id="backlogops.backlog_ops_wizard._sum_fte_rule"></a>
 
 #### \_sum\_fte\_rule
 
 ```python
-def _sum_fte_rule(values: FormResult) -> tuple[Optional[str], set[str]]
+def _sum_fte_rule(names: list[str], rows: list[FormResult]) -> Optional[str]
 ```
 
 Reject a sum of full-time equivalents that is not positive.
+
+The problem names the team, since a team without members starts on a
+sum of zero and must be given one.
+
+<a id="backlogops.backlog_ops_wizard._with_velocity"></a>
+
+#### \_with\_velocity
+
+```python
+def _with_velocity(team: Team, row: FormResult) -> Team
+```
+
+Return the team with the values of its velocity matrix row.
 
 <a id="backlogops.backlog_ops_wizard._build_aliases"></a>
 
 #### \_build\_aliases
 
 ```python
-def _build_aliases(nav: _Navigator, seq: list[str]) -> list[str]
+def _build_aliases(nav: _Navigator, team: str, seq: list[str]) -> list[str]
 ```
 
 Ask the team aliases on a matrix, pre-filled from the seed aliases.
@@ -18405,7 +18651,7 @@ Ask the team aliases on a matrix, pre-filled from the seed aliases.
 #### \_build\_members
 
 ```python
-def _build_members(nav: _Navigator, person_names: list[str],
+def _build_members(nav: _Navigator, team: str, person_names: list[str],
                    seq: list[Membership]) -> list[Membership]
 ```
 
@@ -18420,7 +18666,7 @@ members. A person joins a team at most once.
 #### \_members\_matrix
 
 ```python
-def _members_matrix(person_names: list[str]) -> ListMatrix
+def _members_matrix(team: str, person_names: list[str]) -> ListMatrix
 ```
 
 Return the matrix of team members, at most one row per person.
@@ -18462,7 +18708,7 @@ Return the membership of one members matrix row.
 
 ```python
 def _build_fte_exceptions(
-        nav: _Navigator, names: list[str],
+        nav: _Navigator, team: str, names: list[str],
         seq: list[Membership]) -> dict[str, list[FteException]]
 ```
 
@@ -18476,7 +18722,7 @@ exceptions in the order they were entered.
 #### \_fte\_matrix
 
 ```python
-def _fte_matrix(names: list[str]) -> ListMatrix
+def _fte_matrix(team: str, names: list[str]) -> ListMatrix
 ```
 
 Return the matrix of full-time-equivalent exceptions of a team.

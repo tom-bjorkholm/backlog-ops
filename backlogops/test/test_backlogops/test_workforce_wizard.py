@@ -3,11 +3,12 @@
 
 These end-to-end tests drive the workforce wizard through a scripted
 console bridge: the company work-hours form and its periods matrix, the
-persons matrix and the exceptions matrix of each ticked person, and the
-teams with their form, members matrix, full-time-equivalent exceptions
-matrix, full-time-equivalent sum and aliases matrix. A console asks a
-matrix one cell at a time, row by row, then offers a menu where a blank
-answer is done and APPEND appends a row.
+persons matrix and the exceptions matrix of each ticked person, the teams
+matrix, the members matrix, full-time-equivalent exceptions matrix and
+aliases matrix of each team, and the velocity matrix of a row per team. A
+console asks a matrix one cell at a time, row by row, then offers a menu
+where a blank answer is done and APPEND appends a row; a matrix of a fixed
+row per team has no menu.
 """
 
 # Copyright (c) 2026, Tom Björkholm
@@ -18,14 +19,14 @@ import pytest
 from backlogops.available_teams import AvailableTeams
 from backlogops.backlog_ops_wizard import available_teams_wizard, \
     _company_seed, _end_after_start, _fte_row, _member_row, _period_rows, \
-    _person_row
+    _person_row, _team_row, _velocity_row
 from backlogops.wizard_forms import FormResult
 from backlogops.person import Person
 from backlogops.team import FteException, Membership, Team
 from backlogops.work_hours import CompanyWorkHours, DEFAULT_WORK_WEEK, \
     ExceptionWorkHours, WeekDay
-from .wizard_test_helpers import APPEND, COMPANY, DONE, NO_PERSONS, SCHED, \
-    bridge, keep_matrix, run_teams_out, run_workforce
+from .wizard_test_helpers import APPEND, COMPANY, DONE, NO_PERSONS, \
+    NO_TEAMS, SCHED, bridge, keep_matrix, run_teams_out, run_workforce
 
 _ADA_BO = [APPEND, 'Ada', '', APPEND, 'Bo', ''] + DONE
 """A persons matrix of Ada and Bo, neither with exceptions."""
@@ -33,8 +34,15 @@ _ADA_BO = [APPEND, 'Ada', '', APPEND, 'Bo', ''] + DONE
 _ADA = [APPEND, 'Ada', ''] + DONE
 """A persons matrix of Ada alone, without exceptions."""
 
-_TEAM_END = DONE + [''] + DONE
-"""No FTE exceptions, the default FTE sum and no aliases."""
+_TEAM_T = [APPEND, 'T'] + DONE
+"""A teams matrix of the team T alone."""
+
+_KEEP_VELOCITY = [''] * 3
+"""Blank answers keeping the velocity, sprint length and FTE sum of a team
+row of the velocity matrix."""
+
+_TEAM_END = DONE + DONE + _KEEP_VELOCITY
+"""No FTE exceptions and no aliases, then the velocity row kept."""
 
 
 def _period(start: date, end: date, hours: float = 0.0,
@@ -75,13 +83,14 @@ def test_schedule_edit(monday: list[str], expected: float) -> None:
 def test_full_workforce() -> None:
     """Test a full run builds the persons, team and memberships.
 
-    The team form gives the name, velocity and sprint length; the members
-    matrix follows, and the full-time-equivalent sum defaults to the sum
-    of the members' full-time equivalents.
+    The teams matrix gives the name and the members matrix follows. The
+    velocity matrix then gives the velocity, keeps the default sprint
+    length, and its full-time-equivalent sum starts on the sum of the
+    members' full-time equivalents.
     """
-    answers = (COMPANY + _ADA_BO + ['1'] + ['Phoenix', '30', '']
+    answers = (COMPANY + _ADA_BO + [APPEND, 'Phoenix'] + DONE
                + [APPEND, '1', '', '', '', APPEND, '2', '0.5', '', '']
-               + DONE + _TEAM_END)
+               + DONE + DONE + DONE + ['30', '', ''])
     teams = run_workforce(answers)
     assert sorted(teams.persons) == ['ada', 'bo']
     team = teams.teams[0]
@@ -95,8 +104,8 @@ def test_full_workforce() -> None:
 
 def test_choose_by_name() -> None:
     """Test a member can be chosen by typing the person's name."""
-    answers = (COMPANY + _ADA + ['1'] + ['T', '', '']
-               + [APPEND, 'ada', '', '', ''] + DONE + _TEAM_END)
+    answers = (COMPANY + _ADA + _TEAM_T + [APPEND, 'ada', '', '', ''] + DONE
+               + _TEAM_END)
     teams = run_workforce(answers)
     assert teams.teams[0].members[0].person_name == 'Ada'
 
@@ -108,7 +117,7 @@ def test_duplicate_name() -> None:
     when the matrix is asked again with the problem shown.
     """
     answers = (COMPANY + [APPEND, 'Ada', '', APPEND, 'ada', ''] + DONE
-               + ['', '', 'Bo', ''] + DONE + ['0'])
+               + ['', '', 'Bo', ''] + DONE + NO_TEAMS)
     teams, out = run_teams_out(answers)
     assert "The person name 'ada' is used more than once." in out
     assert sorted(teams.persons) == ['ada', 'bo']
@@ -118,13 +127,15 @@ def test_reask_number() -> None:
     """Test a non-numeric velocity is re-asked by the float field itself.
 
     There are no persons, so no members are asked, and the sum of
-    full-time equivalents then defaults to zero, which is refused, so a
-    positive sum is entered.
+    full-time equivalents then starts on zero, which is refused, naming
+    the team, so the velocity matrix is asked again and a positive sum is
+    entered.
     """
-    answers = (COMPANY + NO_PERSONS + ['1']
-               + ['Phoenix', 'abc', '5', ''] + ['', '2'] + DONE)
+    answers = (COMPANY + NO_PERSONS + [APPEND, 'Phoenix'] + DONE + DONE
+               + ['abc', '5', '', ''] + ['', '', '2'])
     teams, out = run_teams_out(answers)
-    assert 'must be positive' in out
+    assert 'Phoenix: The sum of full-time equivalents must be positive.' \
+        in out
     team = teams.teams[0]
     assert team.velocity == 5.0
     assert team.sum_fte_at_velocity == 2.0
@@ -139,7 +150,7 @@ def test_company_holidays() -> None:
     free-day work are accepted.
     """
     answers = (SCHED + [APPEND, 'bad', '2026-01-01', '2026-01-05', '', 'n']
-               + DONE + NO_PERSONS + ['0'])
+               + DONE + NO_PERSONS + NO_TEAMS)
     teams = run_workforce(answers)
     assert teams.company_work_hours.exceptions == [
         _period(date(2026, 1, 1), date(2026, 1, 5))]
@@ -149,7 +160,7 @@ def test_company_two_holidays() -> None:
     """Test two company periods are captured, one row each, in order."""
     answers = (SCHED + [APPEND, '2026-01-01', '2026-01-05', '', 'n']
                + [APPEND, '2026-07-01', '2026-07-10', '8', 'y']
-               + DONE + NO_PERSONS + ['0'])
+               + DONE + NO_PERSONS + NO_TEAMS)
     teams = run_workforce(answers)
     assert teams.company_work_hours.exceptions == [
         _period(date(2026, 1, 1), date(2026, 1, 5)),
@@ -163,7 +174,7 @@ def test_end_follows_start() -> None:
     date picker opens in the month of the start date.
     """
     answers = (SCHED + [APPEND, '2026-07-31', '', '', 'n'] + DONE
-               + NO_PERSONS + ['0'])
+               + NO_PERSONS + NO_TEAMS)
     teams = run_workforce(answers)
     assert teams.company_work_hours.exceptions == [
         _period(date(2026, 7, 31), date(2026, 8, 1))]
@@ -192,7 +203,7 @@ def test_period_order() -> None:
     answers given, so only the end date is entered again.
     """
     answers = (SCHED + [APPEND, '2026-01-05', '2026-01-01', '', 'n'] + DONE
-               + ['', '2026-01-09', '', ''] + DONE + NO_PERSONS + ['0'])
+               + ['', '2026-01-09', '', ''] + DONE + NO_PERSONS + NO_TEAMS)
     teams, out = run_teams_out(answers)
     assert 'Row 1: The end date must not be before the start date.' in out
     assert teams.company_work_hours.exceptions == [
@@ -206,7 +217,7 @@ def test_vacation() -> None:
     the person in its question.
     """
     answers = (COMPANY + [APPEND, 'Ada', 'y', APPEND, 'Bo', 'n'] + DONE
-               + ['2026-07-01', '2026-07-20', '0', 'n'] + DONE + ['0'])
+               + ['2026-07-01', '2026-07-20', '0', 'n'] + DONE + NO_TEAMS)
     teams, out = run_teams_out(answers)
     assert 'work-hour exceptions of Ada' in out
     assert 'work-hour exceptions of Bo' not in out
@@ -226,7 +237,7 @@ def test_untick_keeps_rows() -> None:
                + ['2026-07-01', '2026-07-20', '', ''] + DONE
                + ['2026-08-01', '2026-08-20', '', ''] + DONE
                + [':b', ':b', ':b'] + ['', 'n', '', ''] + DONE
-               + keep_matrix(1, 4) + ['0'])
+               + keep_matrix(1, 4) + NO_TEAMS)
     teams = run_workforce(answers)
     assert not teams.persons['ada'].exceptions
     assert teams.persons['bo'].exceptions == [
@@ -237,15 +248,19 @@ def test_team_with_extras() -> None:
     """Test a team with an alias, a dated member and an FTE exception.
 
     The membership end date before its start date re-asks the members
-    matrix, where only the end date is entered again.
+    matrix, where only the end date is entered again. The members, FTE
+    exceptions and aliases questions each name the team.
     """
-    answers = (COMPANY + _ADA + ['1'] + ['T', '', '']
+    answers = (COMPANY + _ADA + _TEAM_T
                + [APPEND, 'Ada', '', '2026-07-01', '2026-06-01'] + DONE
                + ['', '', '', '2026-07-10'] + DONE
                + [APPEND, 'Ada', '2026-07-02', '2026-07-05', '0.5'] + DONE
-               + [''] + [APPEND, 'Alpha'] + DONE)
+               + [APPEND, 'Alpha'] + DONE + _KEEP_VELOCITY)
     teams, out = run_teams_out(answers)
     assert 'Row 1: The end date must not be before the start date.' in out
+    assert 'The members of team T,' in out
+    assert 'share of full time in team T,' in out
+    assert 'Other names of team T,' in out
     team = teams.teams[0]
     assert team.aliases == ['Alpha']
     assert team.members == [Membership(
@@ -257,7 +272,7 @@ def test_team_with_extras() -> None:
 
 def test_duplicate_member() -> None:
     """Test a person chosen twice re-asks the members matrix."""
-    answers = (COMPANY + _ADA_BO + ['1'] + ['T', '', '']
+    answers = (COMPANY + _ADA_BO + _TEAM_T
                + [APPEND, 'Ada', '', '', '', APPEND, 'Ada', '', '', '']
                + DONE + ['', '', '', '', 'Bo', '', '', ''] + DONE
                + _TEAM_END)
@@ -272,9 +287,9 @@ def test_fte_exc_grouped() -> None:
     rows = [APPEND, 'Bo', '2026-02-01', '2026-02-05', '0.5',
             APPEND, 'Ada', '2026-03-01', '2026-03-05', '0.2',
             APPEND, 'Bo', '2026-04-01', '2026-04-05', '0']
-    answers = (COMPANY + _ADA_BO + ['1'] + ['T', '', '']
+    answers = (COMPANY + _ADA_BO + _TEAM_T
                + [APPEND, 'Ada', '', '', '', APPEND, 'Bo', '', '', '']
-               + DONE + rows + DONE + [''] + DONE)
+               + DONE + rows + DONE + DONE + _KEEP_VELOCITY)
     members = run_workforce(answers).teams[0].members
     assert [exc.fte for exc in members[0].fte_exceptions] == [0.2]
     assert [exc.fte for exc in members[1].fte_exceptions] == [0.5, 0.0]
@@ -286,10 +301,10 @@ def test_fte_end_follows() -> None:
 
     A membership's blank end date stays open, since it means no end.
     """
-    answers = (COMPANY + _ADA + ['1'] + ['T', '', '']
+    answers = (COMPANY + _ADA + _TEAM_T
                + [APPEND, 'Ada', '', '2026-01-01', ''] + DONE
-               + [APPEND, 'Ada', '2026-02-27', '', '0.5'] + DONE
-               + [''] + DONE)
+               + [APPEND, 'Ada', '2026-02-27', '', '0.5'] + DONE + DONE
+               + _KEEP_VELOCITY)
     member = run_workforce(answers).teams[0].members[0]
     assert member.end_date is None
     assert member.fte_exceptions == [
@@ -322,8 +337,8 @@ def test_default_kept() -> None:
     """
     stored = _stored_teams()
     answers = (SCHED + keep_matrix(1, 4) + keep_matrix(2, 2)
-               + keep_matrix(1, 4) + [''] + [''] * 3 + keep_matrix(2, 4)
-               + keep_matrix(2, 4) + [''] + keep_matrix(1, 1))
+               + keep_matrix(1, 4) + keep_matrix(1, 1) + keep_matrix(2, 4)
+               + keep_matrix(2, 4) + keep_matrix(1, 1) + _KEEP_VELOCITY)
     teams = available_teams_wizard(bridge(answers), default=stored)
     assert teams.persons == stored.persons
     assert teams.teams == stored.teams
@@ -334,11 +349,13 @@ def test_renamed_dropped() -> None:
     """Test a member whose person is renamed is left out of the seed.
 
     Bo is renamed to Cy, so the stored membership of Bo and its FTE
-    exception no longer fit the members and FTE exceptions matrices.
+    exception no longer fit the members and FTE exceptions matrices. The
+    stored sum of full-time equivalents is kept unless it is changed, so
+    it is changed to match the remaining member.
     """
     answers = (SCHED + keep_matrix(1, 4) + ['', '', 'Cy', ''] + DONE
-               + keep_matrix(1, 4) + [''] + [''] * 3 + keep_matrix(1, 4)
-               + keep_matrix(1, 4) + ['1'] + keep_matrix(1, 1))
+               + keep_matrix(1, 4) + keep_matrix(1, 1) + keep_matrix(1, 4)
+               + keep_matrix(1, 4) + keep_matrix(1, 1) + ['', '', '1'])
     teams = available_teams_wizard(bridge(answers), default=_stored_teams())
     team = teams.teams[0]
     assert [member.person_name for member in team.members] == ['Ada']
@@ -349,10 +366,10 @@ def test_renamed_dropped() -> None:
 def test_back_navigation() -> None:
     """Test a back request re-asks the previous question, pre-filled.
 
-    After the persons matrix the user steps back from the team count and
+    After the persons matrix the user steps back from the teams matrix and
     keeps the re-asked, pre-filled persons matrix.
     """
-    answers = COMPANY + _ADA + [':b', '', ''] + DONE + ['0']
+    answers = COMPANY + _ADA + [':b', '', ''] + DONE + NO_TEAMS
     teams = run_workforce(answers)
     assert sorted(teams.persons) == ['ada']
 
@@ -364,17 +381,21 @@ def test_cancel_exceptions() -> None:
     name is replaced and the exceptions box unticked.
     """
     answers = (COMPANY + [APPEND, 'Tmp', 'y'] + DONE + [':c']
-               + ['Ada', 'n'] + DONE + ['0'])
+               + ['Ada', 'n'] + DONE + NO_TEAMS)
     teams = run_workforce(answers)
     assert sorted(teams.persons) == ['ada']
     assert not teams.persons['ada'].exceptions
 
 
 def test_cancel_members() -> None:
-    """Test cancelling the members matrix re-asks the team from its form."""
-    answers = (COMPANY + _ADA + ['1'] + ['Tmp', '', ''] + [':c']
-               + ['T', '', ''] + [APPEND, 'Ada', '', '', ''] + DONE
-               + _TEAM_END)
+    """Test cancelling the members matrix re-asks the teams matrix.
+
+    The members matrix is the first question of its team, so the cancel
+    reaches the level of the teams, whose matrix is asked again on the
+    earlier answers; the temporary name is replaced.
+    """
+    answers = (COMPANY + _ADA + [APPEND, 'Tmp'] + DONE + [':c'] + ['T']
+               + DONE + [APPEND, 'Ada', '', '', ''] + DONE + _TEAM_END)
     teams = run_workforce(answers)
     assert teams.teams[0].name == 'T'
     assert [m.person_name for m in teams.teams[0].members] == ['Ada']
@@ -386,7 +407,7 @@ def test_no_outer_level() -> None:
     The persons matrix is the first question of its level, so the cancel
     reaches the whole wizard, which has no outer level and asks again.
     """
-    teams, out = run_teams_out(SCHED + DONE + [':c'] + NO_PERSONS + ['0'])
+    teams, out = run_teams_out(SCHED + DONE + [':c'] + NO_PERSONS + NO_TEAMS)
     assert not teams.persons
     assert 'no outer level' in out.lower()
 
@@ -448,3 +469,54 @@ def test_company_seed() -> None:
     assert result.number('monday') == 6.0
     assert result.number('tuesday') == DEFAULT_WORK_WEEK[WeekDay.TUESDAY]
     assert result.raw('has_periods') is None
+
+
+def test_two_teams() -> None:
+    """Test two teams are asked one at a time, then on one velocity matrix.
+
+    Each team's members question names the team, and each cell of the
+    velocity matrix is named by its team. Each team's full-time-equivalent
+    sum starts on the sum of its own members' full-time equivalents.
+    """
+    answers = (COMPANY + _ADA_BO + [APPEND, 'A', APPEND, 'B'] + DONE
+               + [APPEND, 'Ada', '', '', ''] + DONE + DONE + DONE
+               + [APPEND, 'Bo', '0.5', '', ''] + DONE + DONE + DONE
+               + ['20', '', '', '30', '15', ''])
+    teams, out = run_teams_out(answers)
+    assert [(team.name, team.velocity, team.sprint_length,
+             team.sum_fte_at_velocity) for team in teams.teams] == [
+        ('A', 20.0, 10, 1.0), ('B', 30.0, 15, 0.5)]
+    assert 'The members of team A,' in out
+    assert 'The members of team B,' in out
+    assert 'B, Sprint length in working days' in out
+
+
+def test_duplicate_team() -> None:
+    """Test a team name used twice, ignoring case, re-asks the teams matrix.
+
+    The second row is renamed when the matrix is asked again with the
+    problem shown, and both teams are then asked.
+    """
+    answers = (COMPANY + NO_PERSONS + [APPEND, 'T', APPEND, 't'] + DONE
+               + ['', 'U'] + DONE + DONE + DONE + ['', '', '1'] * 2)
+    teams, out = run_teams_out(answers)
+    assert "The team name 't' is used more than once." in out
+    assert [team.name for team in teams.teams] == ['T', 'U']
+
+
+def test_team_row() -> None:
+    """Test a stored team becomes a teams matrix row with its focus."""
+    row = _team_row(Team(name='T', velocity=1.0, sum_fte_at_velocity=1.0,
+                         sprint_length=5, focus_factor=0.4))
+    assert row.text('name') == 'T'
+    assert row.flag('own_focus') is True
+    assert row.number('focus') == 0.4
+
+
+def test_velocity_row() -> None:
+    """Test a team becomes a velocity matrix row of its stored values."""
+    row = _velocity_row(Team(name='T', velocity=20.0, sum_fte_at_velocity=1.5,
+                             sprint_length=15))
+    assert row.number('velocity') == 20.0
+    assert row.whole('sprint') == 15
+    assert row.number('sum_fte') == 1.5

@@ -15,9 +15,11 @@ The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members, full-time-equivalent
 exceptions and aliases of a team) are each asked as one list matrix, where
 the user sees every item and adds or deletes rows. Entering a start date
-fills an empty end date with the following day. The teams themselves are
-asked by first requesting a count and then collecting exactly that many
-teams, so there are no open-ended "add another?" prompts.
+fills an empty end date with the following day. The teams are asked the
+same way: first one matrix of every team name, so the user sees which
+teams there are, then the members of each team, one team at a time with
+the team named in each question, and finally one matrix with a row per
+team for its velocity, sprint length and sum of full-time equivalents.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in
@@ -27,6 +29,7 @@ in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in
 # Copyright (c) 2026, Tom Björkholm
 # MIT License
 
+from dataclasses import replace
 from datetime import date, timedelta
 from functools import partial
 from typing import Optional
@@ -45,13 +48,13 @@ from backlogops.wizard_navigator import _Navigator, _ask_display
 from backlogops.wizard_forms import FormField, FormResult, choice_field, \
     date_field, int_field, number_field, opt_date_field, text_field, \
     yes_no_field
-from backlogops.wizard_matrix import ListMatrix, all_rules, each_row, \
-    unique_rule
+from backlogops.wizard_matrix import LabelledMatrix, ListMatrix, \
+    all_rules, each_row, labelled_matrix, unique_rule
 from backlogops.io_preset_wizard import _build_input_presets, \
     _build_output_presets
 from backlogops.jira_wizard import _build_jira_config
 from backlogops.estimate_wizard import _build_def_points, _build_remaining, \
-    _team_focus, _team_focus_fields, _team_focus_rule, _team_focus_seed
+    _team_focus, _team_focus_fields, _team_focus_off, _team_focus_seed
 
 
 _GUI_COLUMN_HEADER = 'Shown column (blank hides it)'
@@ -276,22 +279,40 @@ _PERSONS_QUESTION = (
 """Instruction shown above the persons matrix."""
 
 
+_TEAMS_QUESTION = (
+    'The teams of the workforce, one team per row. The members of each '
+    'team are asked next, one team at a time, followed by the velocity of '
+    'every team.')
+"""Instruction shown above the teams matrix."""
+
+
 _MEMBERS_QUESTION = (
-    'The members of the team, one member per row, with the share of full '
-    'time each works in this team and, if limited, the membership dates:')
-"""Instruction shown above the team members matrix."""
+    'The members of team {team}, one member per row, with the share of '
+    'full time each works in this team and, if limited, the membership '
+    'dates:')
+"""Instruction shown above a team members matrix, naming the team."""
 
 
 _FTE_QUESTION = (
-    'Periods when a member works another share of full time in this team, '
-    'one period per row (leave the matrix empty when there are none):')
-"""Instruction shown above the team full-time-equivalent exceptions."""
+    'Periods when a member works another share of full time in team '
+    '{team}, one period per row (leave the matrix empty when there are '
+    'none):')
+"""Instruction shown above a team's full-time-equivalent exceptions."""
 
 
 _ALIASES_QUESTION = (
-    'Other names of the team, one alias per row (leave the matrix empty '
+    'Other names of team {team}, one alias per row (leave the matrix empty '
     'when there are none):')
-"""Instruction shown above the team aliases matrix."""
+"""Instruction shown above a team aliases matrix, naming the team."""
+
+
+_VELOCITY_QUESTION = (
+    'The velocity of each team: the story points it completes per sprint, '
+    'the sprint length in working days, and the sum of full-time '
+    'equivalents in the team when the velocity was measured. The sum of a '
+    'new team starts as the sum of its members\' full-time equivalents; it '
+    'must be positive.')
+"""Instruction shown above the velocity matrix of a row per team."""
 
 
 _MAX_PERIODS = 60
@@ -304,6 +325,14 @@ _MAX_PERSONS = 999
 
 _MAX_ALIASES = 30
 """Upper bound on the number of aliases of one team."""
+
+
+_MAX_TEAMS = 99
+"""Upper bound on the number of teams in the teams matrix."""
+
+
+_SPRINT_DAYS = 10
+"""The sprint length in working days that a new team starts with."""
 
 
 def _build_company(nav: _Navigator,
@@ -454,105 +483,142 @@ def _ask_person(nav: _Navigator, stored: dict[str, list[ExceptionWorkHours]],
 def _build_teams(nav: _Navigator, person_names: list[str],
                  default: Optional[AvailableTeams],
                  focus: Optional[float]) -> list[Team]:
-    """Ask for a counted list of teams and their memberships."""
-    teams = default.teams if default else []
-    count = nav.ask_count('Number of teams', seed=len(teams))
-    return [nav.level(partial(_ask_team, nav, person_names,
-                              teams[k] if k < len(teams) else None,
-                              focus=focus))
-            for k in range(count)]
+    """Ask the teams matrix, the members of each team, then the velocities.
 
-
-def _team_fields(focus: Optional[float]) -> list[FormField]:
-    """Return the fields of the team form.
-
-    The team name, the velocity and the sprint length are asked together,
-    followed by whether the team has a focus factor of its own and which,
-    when ``focus`` is the default focus factor rather than None. The
-    members, the full-time-equivalent sum and the aliases are asked after
-    the form.
+    The teams matrix shows every team at once. The members, the
+    full-time-equivalent exceptions and the aliases of each team then
+    follow, one team at a time in row order, and finally one matrix with a
+    row per team asks the velocities. A stored team seeds the team at its
+    position, and nothing more is asked when there are no teams.
     """
-    return [
-        text_field('name', 'Team name'),
-        number_field('velocity', 'Team velocity', default=0.0, minimum=0.0),
-        int_field('sprint', 'Sprint length in working days', default=10,
-                  minimum=1)] + \
+    stored = default.teams if default else []
+    rows = nav.ask_matrix(_teams_matrix(focus),
+                          seed=[_team_row(team) for team in stored])
+    items = [(row, stored[k] if k < len(stored) else None)
+             for k, row in enumerate(rows)]
+    teams = nav.counted(len(items), items,
+                        partial(_ask_team, nav, person_names, focus))
+    if not teams:
+        return []
+    measured = nav.ask_matrix(_velocity_matrix(teams),
+                              seed=[_velocity_row(team) for team in teams])
+    return [_with_velocity(team, row) for team, row in zip(teams, measured)]
+
+
+def _teams_matrix(focus: Optional[float]) -> ListMatrix:
+    """Return the matrix of team names, one team per row.
+
+    When ``focus`` is the default focus factor rather than None, each row
+    also asks whether the team has a focus factor of its own and which;
+    the focus factor cell is disabled while the team has none of its own.
+    """
+    columns = [text_field('name', 'Team name')] + \
         ([] if focus is None else _team_focus_fields(focus))
+    return ListMatrix(_TEAMS_QUESTION, columns, 0, _MAX_TEAMS,
+                      unique_rule('name', 'team name'),
+                      disabled=_team_focus_off)
 
 
-def _team_seed(team: Optional[Team]) -> Optional[FormResult]:
-    """Return the team form values from a team."""
-    if team is None:
-        return None
-    return FormResult({'name': team.name, 'velocity': team.velocity,
-                       'sprint': team.sprint_length,
+def _team_row(team: Team) -> FormResult:
+    """Return the teams matrix row of a stored team."""
+    return FormResult({'name': team.name,
                        **_team_focus_seed(team.focus_factor)})
 
 
-def _ask_team(nav: _Navigator, person_names: list[str],
-              seed: Optional[Team] = None, *,
-              focus: Optional[float] = None) -> Team:
-    """Ask one team: its form, members, sum-FTE and aliases.
+def _ask_team(nav: _Navigator, person_names: list[str], focus: Optional[float],
+              item: Optional[tuple[FormResult, Optional[Team]]]) -> Team:
+    """Ask the members and aliases of the team of one teams matrix row.
 
-    The name, velocity and sprint length are one form, with the own focus
-    factor when ``focus`` is the default one rather than None. The members
-    and their full-time-equivalent exceptions follow in a sub-level of
-    their own, so the questions after them keep their place when there is
-    no person to choose. Then the full-time-equivalent sum (which defaults
-    to the sum of the members' full-time equivalents) and the aliases are
-    asked. A team not asked for a focus factor keeps the one it had.
+    The item is the row and the stored team at its position, if any. The
+    members and their full-time-equivalent exceptions are asked in a
+    sub-level of their own, so the aliases keep their place when there is
+    no person to choose. The velocity, the sprint length and the sum of
+    full-time equivalents are those of the stored team, or for a new team
+    the defaults and the sum of its members' full-time equivalents; they
+    are the start values of the velocity matrix. A team not asked for a
+    focus factor keeps the one it had. A plain team is returned, also when
+    the stored team is a configuration subclass of it.
     """
-    values = nav.ask_form('Configure the team.', _team_fields(focus),
-                          _team_focus_rule, seed=_team_seed(seed))
-    members = nav.level(partial(_build_members, nav, person_names,
+    assert item is not None
+    row, seed = item
+    name = row.text('name')
+    members = nav.level(partial(_build_members, nav, name, person_names,
                                 seed.members if seed else []))
-    sum_fte = _ask_sum_fte(nav, values.number('velocity'), members,
-                           seed.sum_fte_at_velocity if seed else None)
-    aliases = _build_aliases(nav, seed.aliases if seed else [])
-    kept = seed.focus_factor if seed else None
-    return Team(name=values.text('name'), velocity=values.number('velocity'),
-                sum_fte_at_velocity=sum_fte,
-                sprint_length=values.whole('sprint'),
-                focus_factor=kept if focus is None else _team_focus(values),
+    aliases = _build_aliases(nav, name, seed.aliases if seed else [])
+    start = seed if seed is not None else _new_team(name, members)
+    own = start.focus_factor if focus is None else _team_focus(row)
+    return Team(name=name, velocity=start.velocity,
+                sum_fte_at_velocity=start.sum_fte_at_velocity,
+                sprint_length=start.sprint_length, focus_factor=own,
                 aliases=aliases, members=members)
 
 
-def _ask_sum_fte(nav: _Navigator, velocity: float, members: list[Membership],
-                 seed: Optional[float]) -> float:
-    """Ask the sum of full-time equivalents that matches the velocity.
+def _new_team(name: str, members: list[Membership]) -> Team:
+    """Return a new team with the default velocity and sprint length.
 
-    It defaults to the sum of the members' full-time equivalents, rounded
-    to hide floating-point noise, and starts on the stored sum when there
-    is one. Its question names the velocity. The sum must be positive, so
-    a team without members must be given one.
+    Its sum of full-time equivalents is the sum of the members' full-time
+    equivalents, rounded to hide floating-point noise. The sum starts on
+    0.0, so a team without members also gets a float sum.
     """
-    default = round(sum(member.fte for member in members), 6)
-    question = ('Sum of full-time equivalents in this team for the velocity '
-                f'of {velocity:g}')
-    values = nav.ask_form('Configure the team full-time-equivalent sum.',
-                          [number_field('sum_fte', question, default=default)],
-                          _sum_fte_rule, seed=FormResult({'sum_fte': seed}))
-    return values.number('sum_fte')
+    total = sum((member.fte for member in members), 0.0)
+    return Team(name=name, velocity=0.0, sum_fte_at_velocity=round(total, 6),
+                sprint_length=_SPRINT_DAYS)
 
 
-def _sum_fte_rule(values: FormResult) -> tuple[Optional[str], set[str]]:
-    """Reject a sum of full-time equivalents that is not positive."""
-    total = values.raw('sum_fte')
-    if isinstance(total, float) and total <= 0.0:
-        return 'The sum of full-time equivalents must be positive.', set()
-    return None, set()
+def _velocity_matrix(teams: list[Team]) -> LabelledMatrix:
+    """Return the matrix of a row per team asking its velocity.
+
+    The team name is a read-only label, followed by the velocity, the
+    sprint length and the sum of full-time equivalents at that velocity.
+    """
+    columns = [
+        number_field('velocity', 'Velocity', default=0.0, minimum=0.0),
+        int_field('sprint', 'Sprint length in working days',
+                  default=_SPRINT_DAYS, minimum=1),
+        number_field('sum_fte', 'Sum of full-time equivalents')]
+    names = [team.name for team in teams]
+    return labelled_matrix(_VELOCITY_QUESTION, columns, 'Team', names,
+                           partial(_sum_fte_rule, names))
 
 
-def _build_aliases(nav: _Navigator, seq: list[str]) -> list[str]:
+def _velocity_row(team: Team) -> FormResult:
+    """Return the velocity matrix row that starts on a team's values."""
+    return FormResult({'velocity': team.velocity,
+                       'sprint': team.sprint_length,
+                       'sum_fte': team.sum_fte_at_velocity})
+
+
+def _sum_fte_rule(names: list[str], rows: list[FormResult]) -> Optional[str]:
+    """Reject a sum of full-time equivalents that is not positive.
+
+    The problem names the team, since a team without members starts on a
+    sum of zero and must be given one.
+    """
+    for name, row in zip(names, rows):
+        if row.number('sum_fte') <= 0.0:
+            return (f'{name}: The sum of full-time equivalents must be '
+                    'positive.')
+    return None
+
+
+def _with_velocity(team: Team, row: FormResult) -> Team:
+    """Return the team with the values of its velocity matrix row."""
+    return replace(team, velocity=row.number('velocity'),
+                   sprint_length=row.whole('sprint'),
+                   sum_fte_at_velocity=row.number('sum_fte'))
+
+
+def _build_aliases(nav: _Navigator, team: str, seq: list[str]) -> list[str]:
     """Ask the team aliases on a matrix, pre-filled from the seed aliases."""
-    matrix = ListMatrix(_ALIASES_QUESTION, [text_field('alias', 'Team alias')],
-                        0, _MAX_ALIASES, unique_rule('alias', 'alias'))
+    matrix = ListMatrix(_ALIASES_QUESTION.format(team=team),
+                        [text_field('alias', 'Team alias')], 0, _MAX_ALIASES,
+                        unique_rule('alias', 'alias'))
     rows = nav.ask_matrix(matrix,
                           seed=[FormResult({'alias': alias}) for alias in seq])
     return [row.text('alias') for row in rows]
 
 
-def _build_members(nav: _Navigator, person_names: list[str],
+def _build_members(nav: _Navigator, team: str, person_names: list[str],
                    seq: list[Membership]) -> list[Membership]:
     """Ask the team members on a matrix, then their FTE exceptions.
 
@@ -562,16 +628,16 @@ def _build_members(nav: _Navigator, person_names: list[str],
     """
     if not person_names:
         return []
-    rows = nav.ask_matrix(_members_matrix(person_names),
+    rows = nav.ask_matrix(_members_matrix(team, person_names),
                           seed=[_member_row(member) for member in seq])
     if not rows:
         return []
     names = [row.text('person') for row in rows]
-    exceptions = _build_fte_exceptions(nav, names, seq)
+    exceptions = _build_fte_exceptions(nav, team, names, seq)
     return [_membership_from(row, exceptions) for row in rows]
 
 
-def _members_matrix(person_names: list[str]) -> ListMatrix:
+def _members_matrix(team: str, person_names: list[str]) -> ListMatrix:
     """Return the matrix of team members, at most one row per person."""
     columns = [
         choice_field('person', 'Person', person_names),
@@ -581,7 +647,8 @@ def _members_matrix(person_names: list[str]) -> ListMatrix:
         opt_date_field('end', 'End date',
                        help_text='Last day in the team, blank if always.')]
     rule = all_rules(unique_rule('person', 'person'), each_row(_period_rule))
-    return ListMatrix(_MEMBERS_QUESTION, columns, 0, len(person_names), rule)
+    return ListMatrix(_MEMBERS_QUESTION.format(team=team), columns, 0,
+                      len(person_names), rule)
 
 
 def _fte_field() -> FormField:
@@ -606,7 +673,7 @@ def _membership_from(row: FormResult,
                       fte_exceptions=exceptions.get(person, []))
 
 
-def _build_fte_exceptions(nav: _Navigator, names: list[str],
+def _build_fte_exceptions(nav: _Navigator, team: str, names: list[str],
                           seq: list[Membership]
                           ) -> dict[str, list[FteException]]:
     """Ask the FTE exceptions of all members on one matrix, by member.
@@ -616,22 +683,22 @@ def _build_fte_exceptions(nav: _Navigator, names: list[str],
     """
     seed = [_fte_row(member.person_name, exc)
             for member in seq for exc in member.fte_exceptions]
-    rows = nav.ask_matrix(_fte_matrix(names), seed=seed)
+    rows = nav.ask_matrix(_fte_matrix(team, names), seed=seed)
     grouped: dict[str, list[FteException]] = {}
     for row in rows:
         grouped.setdefault(row.text('member'), []).append(_fte_from(row))
     return grouped
 
 
-def _fte_matrix(names: list[str]) -> ListMatrix:
+def _fte_matrix(team: str, names: list[str]) -> ListMatrix:
     """Return the matrix of full-time-equivalent exceptions of a team."""
     columns = [
         choice_field('member', 'Member', names),
         date_field('start', 'Start date'),
         date_field('end', 'End date'),
         _fte_field()]
-    return ListMatrix(_FTE_QUESTION, columns, 0, _MAX_PERIODS,
-                      each_row(_period_rule), _end_after_start)
+    return ListMatrix(_FTE_QUESTION.format(team=team), columns, 0,
+                      _MAX_PERIODS, each_row(_period_rule), _end_after_start)
 
 
 def _fte_row(person: str, exc: FteException) -> FormResult:

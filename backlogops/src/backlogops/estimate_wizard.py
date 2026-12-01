@@ -350,21 +350,21 @@ def _build_remaining(nav: _Navigator, default: Optional[RemainingTimeConfig]
 
 
 def _team_focus_fields(default: float) -> list[FormField]:
-    """Return the fields asking whether and which own focus factor."""
-    return [yes_no_field('own_focus', 'Does the team have a focus factor '
-                         'of its own?', False),
+    """Return the columns asking whether and which own focus factor."""
+    return [yes_no_field('own_focus', 'Own focus factor', False,
+                         help_text='Whether the team has a focus factor of '
+                         'its own instead of the default one.'),
             _focus_field(default)]
 
 
-def _team_focus_rule(values: FormResult) -> tuple[Optional[str], set[str]]:
-    """Disable the focus factor when the team has none of its own.
+def _team_focus_off(values: FormResult) -> set[str]:
+    """Return the focus factor key when the team has none of its own.
 
-    A team form that does not ask for a focus factor has no answer to
-    the question, which counts as having none of its own.
+    The focus factor cell of such a team row is then disabled. A row that
+    does not ask for a focus factor has no answer to the question, which
+    counts as having none of its own.
     """
-    if values.raw('own_focus') is not True:
-        return None, {'focus'}
-    return None, set()
+    return set() if values.raw('own_focus') is True else {'focus'}
 
 
 def _team_focus_seed(focus_factor: Optional[float]) -> dict[str, object]:
@@ -373,5 +373,5 @@ def _team_focus_seed(focus_factor: Optional[float]) -> dict[str, object]:
 
 
 def _team_focus(values: FormResult) -> Optional[float]:
-    """Return the own focus factor a team form gives, or None."""
+    """Return the own focus factor a teams matrix row gives, or None."""
     return values.number('focus') if values.flag('own_focus') else None

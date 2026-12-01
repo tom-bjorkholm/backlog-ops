@@ -34,9 +34,9 @@ from backlogops.wizard_helpers import (
     _parse_jira_map)
 from backlogops.wizard_navigator import _Navigator
 from .wizard_test_helpers import COMPANY, GUI_MAPS_KEEP, LEVELS_KEEP, \
-    NO_PERSONS, POINTS_SKIP, REMAINING_OFF, STATUS_KEEP
+    NO_PERSONS, NO_TEAMS, POINTS_SKIP, REMAINING_OFF, STATUS_KEEP
 
-_PREFIX = (REMAINING_OFF + COMPANY + NO_PERSONS + ['0', '0', '0']
+_PREFIX = (REMAINING_OFF + COMPANY + NO_PERSONS + NO_TEAMS + ['0', '0']
            + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP + GUI_MAPS_KEEP)
 """Default answers for the wizard stages that precede the Jira stage.
 
