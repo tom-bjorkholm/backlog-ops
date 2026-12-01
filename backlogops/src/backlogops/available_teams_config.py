@@ -30,7 +30,8 @@ from backlogops.available_teams import AvailableTeams
 from backlogops.backlog_helpers import convert_to_date, convert_to_enum, \
     report_wrong_type
 from backlogops.person import Person
-from backlogops.team import FteException, Membership, Team
+from backlogops.team import DEFAULT_VELOCITY, FteException, Membership, \
+    Team
 from backlogops.work_hours import CompanyWorkHours, ExceptionWorkHours, \
     ScheduleWorkHours, WeekDay
 
@@ -262,8 +263,8 @@ class TeamConfig(Team, _BridgeConfig):
                  member_name: Optional[str] = None,
                  ok_to_use_defaults: bool = False) -> None:
         """Create placeholder defaults, then read one team."""
-        Team.__init__(self, name='team', velocity=0.0, sum_fte_at_velocity=1.0,
-                      sprint_length=1)
+        Team.__init__(self, name='team', velocity=DEFAULT_VELOCITY,
+                      sum_fte_at_velocity=1.0, sprint_length=1)
         _BridgeConfig.__init__(self, from_json_data_text, from_json_filename,
                                stderr_file, member_name=member_name,
                                ok_to_use_defaults=ok_to_use_defaults)

@@ -191,6 +191,7 @@
   * [CONFIG\_DESCRIPTIONS](#backlogops.config_descriptions.CONFIG_DESCRIPTIONS)
 * [backlogops.team](#backlogops.team)
   * [FOCUS\_FACTOR\_RANGE](#backlogops.team.FOCUS_FACTOR_RANGE)
+  * [DEFAULT\_VELOCITY](#backlogops.team.DEFAULT_VELOCITY)
   * [check\_focus\_factor](#backlogops.team.check_focus_factor)
   * [FteException](#backlogops.team.FteException)
     * [check\_consistency](#backlogops.team.FteException.check_consistency)
@@ -403,6 +404,11 @@
   * [ListMatrix](#backlogops.wizard_matrix.ListMatrix)
     * [label\_width](#backlogops.wizard_matrix.ListMatrix.label_width)
     * [row\_name](#backlogops.wizard_matrix.ListMatrix.row_name)
+    * [field\_at](#backlogops.wizard_matrix.ListMatrix.field_at)
+    * [header](#backlogops.wizard_matrix.ListMatrix.header)
+  * [RepeatingMatrix](#backlogops.wizard_matrix.RepeatingMatrix)
+    * [field\_at](#backlogops.wizard_matrix.RepeatingMatrix.field_at)
+    * [repeats](#backlogops.wizard_matrix.RepeatingMatrix.repeats)
   * [LabelledMatrix](#backlogops.wizard_matrix.LabelledMatrix)
     * [label\_width](#backlogops.wizard_matrix.LabelledMatrix.label_width)
     * [row\_name](#backlogops.wizard_matrix.LabelledMatrix.row_name)
@@ -427,6 +433,7 @@
     * [\_\_init\_\_](#backlogops.wizard_forms.FormResult.__init__)
     * [text](#backlogops.wizard_forms.FormResult.text)
     * [opt\_text](#backlogops.wizard_forms.FormResult.opt_text)
+    * [texts](#backlogops.wizard_forms.FormResult.texts)
     * [flag](#backlogops.wizard_forms.FormResult.flag)
     * [whole](#backlogops.wizard_forms.FormResult.whole)
     * [number](#backlogops.wizard_forms.FormResult.number)
@@ -4524,6 +4531,15 @@ The smallest and the largest focus factor allowed.
 A focus factor of zero would mean no progress ever, so the smallest is
 0.5%. Estimates may be pessimistic, so a focus factor may be above 1, up
 to 300%. Common values are from 0.1 to 0.5.
+
+<a id="backlogops.team.DEFAULT_VELOCITY"></a>
+
+#### DEFAULT\_VELOCITY
+
+The velocity a new team starts with until its real velocity is given.
+
+It is a small positive float, as most velocities are from 3 to 30 story
+points per sprint, and unlike zero it lets the ready dates be estimated.
 
 <a id="backlogops.team.check_focus_factor"></a>
 
@@ -8900,6 +8916,13 @@ the cells of a row that the other answers of that row make irrelevant,
 such as a focus factor the team does not have, so they are greyed out and
 not checked, as the disabled fields of a form are.
 
+A :class:`RepeatingMatrix` also has a repeated column right of its other
+columns, such as the aliases of a team, which most items leave blank. It
+is shown at least once, the user appends or deletes the last repeat as
+needed, and each repeat is headed by the column's short question and its
+number, as in 'Alias 2'. The repeats of a row are read as one list under
+the key of the repeated column, and a seed row gives them the same way.
+
 A :class:`LabelledMatrix` asks one fixed row per label, such as one row
 per team, and shows each label as a read-only cell in a first column, so
 the user sees which item each row belongs to; its messages name a row by
@@ -8958,6 +8981,65 @@ def row_name(index: int) -> str
 ```
 
 Return the name of item row ``index`` in messages, as 'Row 2'.
+
+<a id="backlogops.wizard_matrix.ListMatrix.field_at"></a>
+
+#### field\_at
+
+```python
+def field_at(column: int) -> FormField
+```
+
+Return the field of field column ``column``.
+
+<a id="backlogops.wizard_matrix.ListMatrix.header"></a>
+
+#### header
+
+```python
+def header(column: int) -> str
+```
+
+Return the header of a field column, numbering each repeat.
+
+<a id="backlogops.wizard_matrix.RepeatingMatrix"></a>
+
+## RepeatingMatrix Objects
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class RepeatingMatrix(ListMatrix)
+```
+
+A list matrix with a column the user may repeat right of the others.
+
+**Attributes**:
+
+- `repeated` - The repeated column, shown at least once. Its answers
+  in a row are one list under its key, and a prefill does not
+  fill it.
+- `max_repeats` - The most repeats of the repeated column, raised to
+  the most repeats of a seed row so no seed value is lost.
+
+<a id="backlogops.wizard_matrix.RepeatingMatrix.field_at"></a>
+
+#### field\_at
+
+```python
+def field_at(column: int) -> FormField
+```
+
+Return the field of field column ``column``, maybe a repeat.
+
+<a id="backlogops.wizard_matrix.RepeatingMatrix.repeats"></a>
+
+#### repeats
+
+```python
+def repeats(row: FormResult) -> list[object]
+```
+
+Return the values of the repeated column of a row, if any.
 
 <a id="backlogops.wizard_matrix.LabelledMatrix"></a>
 
@@ -9061,14 +9143,20 @@ Return a matrix rule that checks every row, naming the first bad one.
 #### unique\_rule
 
 ```python
-def unique_rule(key: str,
-                what: str) -> Callable[[list[FormResult]], Optional[str]]
+def unique_rule(
+        key: str,
+        what: str,
+        also: Optional[str] = None
+) -> Callable[[list[FormResult]], Optional[str]]
 ```
 
-Return a matrix rule rejecting a text in two rows, ignoring case.
+Return a matrix rule rejecting a text used twice, ignoring case.
 
-A blank text is not compared, so an optional column may be left blank
-in several rows.
+The texts of the ``key`` column, and of the ``also`` column when it is
+given, are compared all together, so a text may not repeat in one row
+or across rows; a repeated column gives each of its texts. A blank
+text is not compared, so an optional column may be left blank in
+several rows.
 
 <a id="backlogops.wizard_matrix.all_rules"></a>
 
@@ -9447,6 +9535,19 @@ def opt_text(key: str) -> Optional[str]
 
 Return an optional text answer, or None when left blank.
 
+<a id="backlogops.wizard_forms.FormResult.texts"></a>
+
+#### texts
+
+```python
+def texts(key: str) -> list[str]
+```
+
+Return the non-blank texts of a text column, in column order.
+
+A plain text column gives at most one text, and a repeated column
+of a list matrix, which holds a list, gives each of its texts.
+
 <a id="backlogops.wizard_forms.FormResult.flag"></a>
 
 #### flag
@@ -9790,14 +9891,17 @@ display and the Jira integration. They drive any ``WizardUiBridge`` of
 interface, a Textual full-screen interface or a graphical user interface.
 
 The repeated parts of the workforce (the company periods, the persons and
-their work-hour exceptions, and the members, full-time-equivalent
-exceptions and aliases of a team) are each asked as one list matrix, where
-the user sees every item and adds or deletes rows. Entering a start date
-fills an empty end date with the following day. The teams are asked the
-same way: first one matrix of every team name, so the user sees which
-teams there are, then the members of each team, one team at a time with
-the team named in each question, and finally one matrix with a row per
-team for its velocity, sprint length and sum of full-time equivalents.
+their work-hour exceptions, and the members and full-time-equivalent
+exceptions of a team) are each asked as one list matrix, where the user
+sees every item and adds or deletes rows. Entering a start date fills an
+empty end date with the following day. The teams are asked the same way:
+first one matrix of every team name and its aliases, so the user sees
+which teams there are, then the members of each team, one team at a time
+with the team named in each question, and finally one matrix with a row
+per team for its velocity, sprint length and sum of full-time
+equivalents. Most teams have no alias, so the teams matrix starts with a
+single alias column that may be left blank, and the user appends another
+alias column only when a team needs it.
 The navigation machinery and the per-field readers live in
 :mod:`backlogops.wizard_helpers`; the input and output preset questions live
 in :mod:`backlogops.io_preset_wizard`, and the questions about estimates in

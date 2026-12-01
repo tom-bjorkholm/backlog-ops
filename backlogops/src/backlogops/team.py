@@ -21,6 +21,14 @@ to 300%. Common values are from 0.1 to 0.5.
 """
 
 
+DEFAULT_VELOCITY = 4.2
+"""The velocity a new team starts with until its real velocity is given.
+
+It is a small positive float, as most velocities are from 3 to 30 story
+points per sprint, and unlike zero it lets the ready dates be estimated.
+"""
+
+
 def check_focus_factor(name: str, value: float, stderr_file: TextIO,
                        subject: str) -> None:
     """Check that a focus factor is within :data:`FOCUS_FACTOR_RANGE`.

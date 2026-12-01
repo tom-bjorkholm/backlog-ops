@@ -6,8 +6,8 @@ bridge, which asks each cell in turn and offers a menu to append or delete
 the last row, and through the :class:`MatrixScript` bridge, which returns
 whole matrices, so the whole-matrix re-ask path runs. The focused tests
 check the request a matrix is asked with, its live validator, its
-disabled cells, the labelled matrix of a fixed row per label and the
-common rules.
+disabled cells, the labelled matrix of a fixed row per label, the
+repeating matrix of a repeated column and the common rules.
 """
 
 # Copyright (c) 2026, Tom Björkholm
@@ -24,11 +24,11 @@ from wizard_ui_bridge import AskLabelCell, CellPosition, MatrixDimension, \
 from wizard_ui_bridge.form_helpers import answer_of, initial_answer
 from wizard_ui_bridge.matrix_helpers import cell_at
 from backlogops.wizard_forms import FormResult, choice_field, date_field, \
-    number_field, text_field, yes_no_field
-from backlogops.wizard_matrix import ListMatrix, all_rules, each_row, \
-    labelled_matrix, run_matrix, unique_rule
-from .wizard_test_helpers import APPEND, DONE, MatrixScript, bridge, \
-    cell_start
+    number_field, opt_text_field, text_field, yes_no_field
+from backlogops.wizard_matrix import ListMatrix, RepeatingMatrix, \
+    all_rules, each_row, labelled_matrix, run_matrix, unique_rule
+from .wizard_test_helpers import APPEND, APPEND_COLUMN, DONE, MatrixScript, \
+    bridge, cell_start
 
 
 def _late(row: FormResult) -> Optional[str]:
@@ -238,6 +238,22 @@ def test_unique_rule(names: list[Optional[str]],
     assert unique_rule('n', 'thing')(rows) == problem
 
 
+@pytest.mark.parametrize('tags, problem', [
+    ([['b', None], ['d']], None),
+    ([['b', 'B'], []], "The thing 'B' is used more than once."),
+    ([['c'], [None]], "The thing 'c' is used more than once."),
+    ([[None], ['a']], "The thing 'a' is used more than once.")])
+def test_unique_also(tags: list[list[Optional[str]]],
+                     problem: Optional[str]) -> None:
+    """Test the texts of two columns, one repeated, are compared together.
+
+    A text may not repeat in its own row or across rows, ignoring case.
+    """
+    rows = [FormResult({'n': name, 't': texts})
+            for name, texts in zip(['a', 'c'], tags)]
+    assert unique_rule('n', 'thing', 't')(rows) == problem
+
+
 def test_each_row_numbers() -> None:
     """Test a row rule's problem names the first rejected row."""
     rows = _rows(('a', date(2026, 1, 1)), ('b', date(2027, 1, 1)),
@@ -329,3 +345,57 @@ def test_disabled_console() -> None:
                       _switched())
     assert [(row.flag('on'), row.raw('n')) for row in rows] == [
         (False, None), (True, 3.0)]
+
+
+def _repeating() -> RepeatingMatrix:
+    """Return a matrix of a name and at most two optional tags per row."""
+    return RepeatingMatrix('Q', [text_field('name', 'Name')], 0, 5,
+                           repeated=opt_text_field('tag', 'Tag'),
+                           max_repeats=2)
+
+
+def _tagged(*tags: list[Optional[str]]) -> list[FormResult]:
+    """Return rows named by number, each with the given tags."""
+    return [FormResult({'name': str(number), 'tag': row_tags})
+            for number, row_tags in enumerate(tags, start=1)]
+
+
+@pytest.mark.parametrize('seed, columns', [
+    ([], (2, 3, 2)),
+    (_tagged(['a'], [None, 'b']), (2, 3, 3)),
+    (_tagged(['a', 'b', 'c']), (2, 4, 4))])
+def test_repeat_widths(seed: list[FormResult],
+                       columns: tuple[int, int, int]) -> None:
+    """Test the repeated column is shown once, or as often as a seed row.
+
+    The most repeats are raised to those of a seed row, so no seed value
+    is lost. The columns are the fewest, most and starting ones.
+    """
+    dimensions = _request(_repeating(), seed).dimensions
+    assert (dimensions.min.columns, dimensions.max.columns,
+            dimensions.default.columns) == columns
+
+
+def test_repeat_cells() -> None:
+    """Test each repeat is numbered in its header and in its cell name.
+
+    A seed row with fewer repeats than the matrix starts its other
+    repeats empty.
+    """
+    request = _request(_repeating(), _tagged(['a', 'b'], ['c']))
+    headers = [cell_at(request.ask_cells, CellPosition(0, column))
+               for column in range(3)]
+    assert [label.text for label in headers
+            if isinstance(label, AskLabelCell)] == ['Name', 'Tag 1', 'Tag 2']
+    assert [cell_start(request, 2, column) for column in range(3)] == \
+        ['2', 'c', None]
+    assert request.cell_namer is not None
+    assert request.cell_namer([], CellPosition(2, 2)) == 'Row 2, Tag 2'
+
+
+def test_repeat_console() -> None:
+    """Test a console appends a repeat, read as one list per row."""
+    answers = [APPEND, 'A', 'x', APPEND, 'B', '', APPEND_COLUMN, '', 'y']
+    rows = run_matrix(bridge(answers + DONE), _repeating())
+    assert [row.raw('tag') for row in rows] == [['x', None], [None, 'y']]
+    assert [row.texts('tag') for row in rows] == [['x'], ['y']]

@@ -92,6 +92,17 @@ def _date_answer(field: FormField, value: Optional[date]) -> AnswerDateField:
     return AnswerDateField(ask, value)
 
 
+@pytest.mark.parametrize('value, texts', [
+    (None, []),
+    ('', []),
+    ('x', ['x']),
+    (['x', None, '', 'y'], ['x', 'y'])])
+def test_texts(value: Optional[str | list[Optional[str]]],
+               texts: list[str]) -> None:
+    """Test the non-blank texts of a plain or a repeated text column."""
+    assert FormResult({'k': value}).texts('k') == texts
+
+
 def test_demo_valid() -> None:
     """Test a fully valid form parses each field to its typed value."""
     result = _run_demo(['yes', 'hello', '5', '2026-01-02', 'b'])

@@ -7,7 +7,8 @@ wizards, and the constants name the common blocks of blank answers that
 keep the pre-filled defaults of the company work-hours form, the level and
 status list matrices and the rename tables. A console asks a list matrix
 one cell at a time, row by row, then offers a menu where a blank answer is
-done and :data:`APPEND` appends a row. :class:`TableScript` is a bridge
+done, :data:`APPEND` appends a row and :data:`APPEND_COLUMN` appends a
+column. :class:`TableScript` is a bridge
 that returns queued raw tables so the whole-table re-ask paths can be
 exercised.
 """
@@ -36,6 +37,9 @@ DONE = ['']
 
 APPEND = 'Append row'
 """The answer to the menu after a list matrix that appends a row."""
+
+APPEND_COLUMN = 'Append column'
+"""The answer to the menu after a list matrix that appends a column."""
 
 
 def keep_matrix(rows: int, columns: int) -> list[str]:

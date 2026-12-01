@@ -21,6 +21,13 @@ the cells of a row that the other answers of that row make irrelevant,
 such as a focus factor the team does not have, so they are greyed out and
 not checked, as the disabled fields of a form are.
 
+A :class:`RepeatingMatrix` also has a repeated column right of its other
+columns, such as the aliases of a team, which most items leave blank. It
+is shown at least once, the user appends or deletes the last repeat as
+needed, and each repeat is headed by the column's short question and its
+number, as in 'Alias 2'. The repeats of a row are read as one list under
+the key of the repeated column, and a seed row gives them the same way.
+
 A :class:`LabelledMatrix` asks one fixed row per label, such as one row
 per team, and shows each label as a read-only cell in a first column, so
 the user sees which item each row belongs to; its messages name a row by
@@ -105,6 +112,43 @@ class ListMatrix:
         """Return the name of item row ``index`` in messages, as 'Row 2'."""
         return f'Row {index + 1}'
 
+    def field_at(self, column: int) -> FormField:
+        """Return the field of field column ``column``."""
+        return self.columns[column]
+
+    def header(self, column: int) -> str:
+        """Return the header of a field column, numbering each repeat."""
+        question = self.field_at(column).ask.short_question
+        repeat = column - len(self.columns)
+        return question if repeat < 0 else f'{question} {repeat + 1}'
+
+
+@dataclass(frozen=True, kw_only=True)
+class RepeatingMatrix(ListMatrix):
+    """A list matrix with a column the user may repeat right of the others.
+
+    Attributes:
+        repeated: The repeated column, shown at least once. Its answers
+            in a row are one list under its key, and a prefill does not
+            fill it.
+        max_repeats: The most repeats of the repeated column, raised to
+            the most repeats of a seed row so no seed value is lost.
+    """
+
+    repeated: FormField
+    max_repeats: int
+
+    def field_at(self, column: int) -> FormField:
+        """Return the field of field column ``column``, maybe a repeat."""
+        if column < len(self.columns):
+            return self.columns[column]
+        return self.repeated
+
+    def repeats(self, row: FormResult) -> list[object]:
+        """Return the values of the repeated column of a row, if any."""
+        values = row.raw(self.repeated.key)
+        return values if isinstance(values, list) else []
+
 
 @dataclass(frozen=True, kw_only=True)
 class LabelledMatrix(ListMatrix):
@@ -178,11 +222,11 @@ def _fits(columns: Sequence[FormField], row: FormResult) -> bool:
 
 def _request(matrix: ListMatrix, rows: Sequence[FormResult]) -> MatrixRequest:
     """Return the matrix request that starts on the given rows."""
-    width = matrix.label_width + len(matrix.columns)
+    fewest, most, start = _widths(matrix, rows)
     count = min(max(len(rows), matrix.min_rows), matrix.max_rows)
-    dimensions = MatrixDimensions(min=_shape(matrix.min_rows, width),
-                                  max=_shape(matrix.max_rows, width),
-                                  default=_shape(count, width))
+    dimensions = MatrixDimensions(min=_shape(matrix, matrix.min_rows, fewest),
+                                  max=_shape(matrix, matrix.max_rows, most),
+                                  default=_shape(matrix, count, start))
     return MatrixRequest(long_question=matrix.question,
                          ask_cells=partial(_cell_at, matrix, rows),
                          dimensions=dimensions, console_question=_CONSOLE,
@@ -190,9 +234,23 @@ def _request(matrix: ListMatrix, rows: Sequence[FormResult]) -> MatrixRequest:
                          cell_namer=partial(_name_cell, matrix))
 
 
-def _shape(items: int, width: int) -> MatrixDimension:
-    """Return the dimensions of a matrix with ``items`` item rows."""
-    return MatrixDimension(items + _HEADER_ROWS, width)
+def _widths(matrix: ListMatrix,
+            rows: Sequence[FormResult]) -> tuple[int, int, int]:
+    """Return the fewest, most and starting number of field columns.
+
+    The repeated column is shown at least once, and at first as often as
+    the seed row with the most repeats needs.
+    """
+    width = len(matrix.columns)
+    if not isinstance(matrix, RepeatingMatrix):
+        return width, width, width
+    most = max([1] + [len(matrix.repeats(row)) for row in rows])
+    return width + 1, width + max(matrix.max_repeats, most), width + most
+
+
+def _shape(matrix: ListMatrix, items: int, fields: int) -> MatrixDimension:
+    """Return the dimensions of ``items`` item rows of ``fields`` fields."""
+    return MatrixDimension(items + _HEADER_ROWS, matrix.label_width + fields)
 
 
 def _cell_at(matrix: ListMatrix, rows: Sequence[FormResult],
@@ -203,12 +261,25 @@ def _cell_at(matrix: ListMatrix, rows: Sequence[FormResult],
     if column < 0:
         assert isinstance(matrix, LabelledMatrix)
         return matrix.label_cell(index)
-    field = matrix.columns[column]
     if index < 0:
-        return AskLabelCell(field.ask.short_question, bold=True)
-    if index < len(rows):
-        return _seed_field(field, rows[index].raw(field.key)).ask
-    return field.ask
+        return AskLabelCell(matrix.header(column), bold=True)
+    field = matrix.field_at(column)
+    if index >= len(rows):
+        return field.ask
+    return _seed_field(field, _seed_value(matrix, rows[index], column)).ask
+
+
+def _seed_value(matrix: ListMatrix, row: FormResult, column: int) -> object:
+    """Return the seed value of a field column of a row, None if it has none.
+
+    A seed row may have fewer repeats than the matrix has columns.
+    """
+    if column < len(matrix.columns):
+        return row.raw(matrix.columns[column].key)
+    assert isinstance(matrix, RepeatingMatrix)
+    repeats = matrix.repeats(row)
+    repeat = column - len(matrix.columns)
+    return repeats[repeat] if repeat < len(repeats) else None
 
 
 def _name_cell(matrix: ListMatrix, _answers: AnswerCells,
@@ -217,9 +288,8 @@ def _name_cell(matrix: ListMatrix, _answers: AnswerCells,
 
     A labelled row is named by its label, as in 'Phoenix, Velocity'.
     """
-    column = matrix.columns[position.column - matrix.label_width]
     return (f'{matrix.row_name(position.row - _HEADER_ROWS)}, '
-            f'{column.ask.short_question}')
+            f'{matrix.header(position.column - matrix.label_width)}')
 
 
 def _validate(matrix: ListMatrix, answers: AnswerCells,
@@ -237,14 +307,14 @@ def _prefills(matrix: ListMatrix, items: list[list[AnswerCell]],
     """Translate the prefill's key requests into cells of the changed row.
 
     Only a change of an item cell offers prefills, so with no changed cell
-    there are none.
+    there are none. The repeated column is not filled.
     """
     if changed is None or changed.row < _HEADER_ROWS:
         return ()
     row = _row_of(matrix, items[changed.row - _HEADER_ROWS])
     column_of = {field.key: column for column, field
                  in enumerate(matrix.columns, start=matrix.label_width)}
-    key = matrix.columns[changed.column - matrix.label_width].key
+    key = matrix.field_at(changed.column - matrix.label_width).key
     return tuple((CellPosition(changed.row, column_of[target]), value)
                  for target, value in matrix.prefill(row, key))
 
@@ -260,8 +330,8 @@ def _disabled_cells(matrix: ListMatrix, items: list[list[AnswerCell]]
 def _off_columns(matrix: ListMatrix, item: list[AnswerCell]) -> list[int]:
     """Return the field column index of each disabled cell of an item row."""
     off = matrix.disabled(_row_of(matrix, item))
-    return [column for column, field in enumerate(matrix.columns)
-            if field.key in off]
+    return [column for column in range(len(item))
+            if matrix.field_at(column).key in off]
 
 
 def _position(matrix: ListMatrix, index: int, column: int) -> CellPosition:
@@ -270,8 +340,16 @@ def _position(matrix: ListMatrix, index: int, column: int) -> CellPosition:
 
 
 def _row_of(matrix: ListMatrix, item: list[AnswerCell]) -> FormResult:
-    """Return the typed values of an item row, keyed by column key."""
-    return FormResult(_values_of(matrix.columns, item))
+    """Return the typed values of an item row, keyed by column key.
+
+    The repeats of the repeated column are one list under its key.
+    """
+    values = _values_of(matrix.columns, item)
+    if isinstance(matrix, RepeatingMatrix):
+        repeats = item[len(matrix.columns):]
+        values[matrix.repeated.key] = [matrix.repeated.value(answer)
+                                       for answer in repeats]
+    return FormResult(values)
 
 
 def _items(matrix: ListMatrix, cells: AnswerCells) -> list[list[AnswerCell]]:
@@ -314,8 +392,9 @@ def _cell_errors(matrix: ListMatrix,
     errors: dict[CellPosition, str] = {}
     for index, item in enumerate(items):
         off = set(_off_columns(matrix, item))
-        for column, (field, answer) in enumerate(zip(matrix.columns, item)):
-            error = None if column in off else field.error(answer)
+        for column, answer in enumerate(item):
+            error = None if column in off \
+                else matrix.field_at(column).error(answer)
             if error is not None:
                 position = _position(matrix, index, column)
                 name = _name_cell(matrix, (), position)
@@ -336,22 +415,26 @@ def each_row(rule: Callable[[FormResult], Optional[str]]
     return check
 
 
-def unique_rule(key: str, what: str
+def unique_rule(key: str, what: str, also: Optional[str] = None
                 ) -> Callable[[list[FormResult]], Optional[str]]:
-    """Return a matrix rule rejecting a text in two rows, ignoring case.
+    """Return a matrix rule rejecting a text used twice, ignoring case.
 
-    A blank text is not compared, so an optional column may be left blank
-    in several rows.
+    The texts of the ``key`` column, and of the ``also`` column when it is
+    given, are compared all together, so a text may not repeat in one row
+    or across rows; a repeated column gives each of its texts. A blank
+    text is not compared, so an optional column may be left blank in
+    several rows.
     """
+    keys = [key] if also is None else [key, also]
+
     def check(rows: list[FormResult]) -> Optional[str]:
         """Return a problem naming the first text used twice."""
         seen: set[str] = set()
-        for row in rows:
-            text = row.opt_text(key)
-            if text and text.lower() in seen:
+        for text in (text for row in rows for name in keys
+                     for text in row.texts(name)):
+            if text.lower() in seen:
                 return f'The {what} {text!r} is used more than once.'
-            if text:
-                seen.add(text.lower())
+            seen.add(text.lower())
         return None
     return check
 

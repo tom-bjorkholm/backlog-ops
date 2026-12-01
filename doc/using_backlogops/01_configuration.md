@@ -585,13 +585,12 @@ many there are:
 - the persons, each with a box to tick when the person has vacations or other
   work-hour exceptions — the exceptions of each ticked person then follow in
   a matrix of their own;
-- the teams, a row per team name, so you see every team before entering
-  the details of any of them;
+- the teams, a row per team name followed by its aliases, so you see every
+  team before entering the details of any of them;
 - a team's members, with the full-time equivalent each works in the team and,
   if limited, the membership dates — at most one row per person;
 - the periods when a team's members work another full-time equivalent, all
   members of the team in one matrix with a column naming the member;
-- a team's aliases;
 - the backlog item levels, the guesses by level for unestimated items and the
   status maps (where a choice offers the internal statuses).
 
@@ -600,19 +599,35 @@ the middle, type the items after it over it and delete the last row; in a
 status map you can instead blank out the file status name, since a row
 without one is ignored. On a plain console, where the input may be
 redirected, a matrix is asked one cell at a time, row by row, followed by a
-menu to append a row, delete the last row or finish.
+menu to append a row, delete the last row or finish. The teams matrix may
+also grow in width (see below), so its menu also offers to append or delete
+the last alias column, and when it starts with more than one row a menu
+after the first row lets you set the number of alias columns before the
+other rows are asked.
 
 The teams are asked in three steps. First the teams matrix gives every team
-name. Then each team is asked in turn, in the order of the rows: its members,
-its members' full-time-equivalent periods and its aliases, each question
-naming the team. Last comes one matrix with a fixed row per team, the team
-name shown read-only in the first column, where you give each team's
-**velocity**, **sprint length** in working days and **sum of full-time
-equivalents** at that velocity — together they read as *Phoenix delivers 30
-story points per 10-day sprint with 4.5 full-time equivalents*. The sum of a
-new team starts as the sum of its members' full-time equivalents, and it must
-be positive. A matrix with a fixed row per team has no menu on a plain
-console; each cell is asked named by its team, such as *Phoenix, Velocity*.
+name and its **aliases**, the other names a backlog may use for the team.
+Most teams have no alias, so the matrix starts with a single *Alias 1*
+column that you may leave blank; when a team needs more aliases, append
+another alias column (*Alias 2*, *Alias 3*, … up to ten, or more when the
+configuration already holds more). An appended column is added for every
+team, and a blank alias cell is simply left out, so one team can have two
+aliases while the others have none. A team name or alias may not be used
+twice, ignoring case — neither within a team nor across teams. Then each
+team is asked in turn, in the order of the rows: its members and its
+members' full-time-equivalent periods, each question naming the team. Last
+comes one matrix with a fixed row per team, the team name shown read-only in
+the first column, where you give each team's **velocity**, **sprint length**
+in working days and **sum of full-time equivalents** at that velocity —
+together they read as *Phoenix delivers 30 story points per 10-day sprint
+with 4.5 full-time equivalents*. The velocity of a new team starts at 4.2, a
+small positive placeholder (most teams have a velocity from 3 to 30,
+depending on how they estimate) that you replace with the team's measured
+velocity. The sum of a new team starts as the sum of its members' full-time
+equivalents. Both the velocity and the sum must be positive, since a team
+with a zero velocity would never finish a backlog item. A matrix with a
+fixed row per team has no menu on a plain console; each cell is asked
+named by its team, such as *Phoenix, Velocity*.
 
 The default story points are asked as one form — whether to guess at all, and
 whether to fill in the levels between and beyond the ones you give — followed

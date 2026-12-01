@@ -90,6 +90,20 @@ class FormResult:
         assert value is None or isinstance(value, str)
         return value
 
+    def texts(self, key: str) -> list[str]:
+        """Return the non-blank texts of a text column, in column order.
+
+        A plain text column gives at most one text, and a repeated column
+        of a list matrix, which holds a list, gives each of its texts.
+        """
+        value = self._values[key]
+        texts: list[str] = []
+        for text in value if isinstance(value, list) else [value]:
+            assert text is None or isinstance(text, str)
+            if text:
+                texts.append(text)
+        return texts
+
     def flag(self, key: str) -> bool:
         """Return a yes/no answer as a boolean."""
         value = self._values[key]

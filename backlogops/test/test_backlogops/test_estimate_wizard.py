@@ -37,8 +37,8 @@ AFTER_TEAMS = (['0', '0'] + LEVELS_KEEP + POINTS_SKIP + STATUS_KEEP
 NO_WORKFORCE = COMPANY + NO_PERSONS + NO_TEAMS + AFTER_TEAMS
 """A workforce of no persons and no teams, then every later default."""
 
-TEAM_END = DONE + DONE + [''] * 3
-"""No FTE exceptions and no aliases, then the team's velocity row kept."""
+TEAM_END = DONE + [''] * 3
+"""No FTE exceptions, then the team's velocity row kept."""
 
 
 def one_team(team_row: list[str]) -> list[str]:
@@ -46,12 +46,14 @@ def one_team(team_row: list[str]) -> list[str]:
 
     Args:
         team_row: The answers of the team's row of the teams matrix: the
-            name, and the focus cells when they are asked and enabled.
+            name, and the focus cells when they are asked and enabled. A
+            blank alias follows them.
 
     Returns:
         The answers from the company work hours to the end of the wizard.
     """
-    return (COMPANY + [APPEND, 'Ada', ''] + DONE + [APPEND] + team_row + DONE
+    return (COMPANY + [APPEND, 'Ada', ''] + DONE + [APPEND] + team_row + ['']
+            + DONE
             + [APPEND, 'ada', '', '', ''] + DONE + TEAM_END + AFTER_TEAMS)
 
 
@@ -65,7 +67,7 @@ def kept_team(team_row: list[str]) -> list[str]:
     Returns:
         The answers from the company work hours to the end of the wizard.
     """
-    return (COMPANY + keep_matrix(1, 2) + team_row + DONE
+    return (COMPANY + keep_matrix(1, 2) + team_row + [''] + DONE
             + keep_matrix(1, 4) + TEAM_END + AFTER_TEAMS)
 
 
