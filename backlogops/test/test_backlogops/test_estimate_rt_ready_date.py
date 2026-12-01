@@ -161,6 +161,12 @@ def test_done_child_no_delay() -> None:
     assert run(backlog) == {'p': MON, 'c': None}
 
 
+def test_undated_child() -> None:
+    """A parent of an open child that cannot be dated gets no date."""
+    backlog = [item('p', 4), replace(item('c', 4, parent='p'), team='Ghost')]
+    assert run(backlog) == {'p': None, 'c': None}
+
+
 def test_two_teams() -> None:
     """Unassigned items go to whichever team is free earliest."""
     force = workforce([team('T1'), team('T2', 0.25)], [person('Ann')])
@@ -168,11 +174,15 @@ def test_two_teams() -> None:
     assert run(backlog, force) == {'a': MON, 'b': TUE, 'c': WED}
 
 
+_EMPTY = Team(name='E', velocity=1.0, sum_fte_at_velocity=1.0, sprint_length=1)
+"""A team without members, which has no capacity."""
+
+
 @pytest.mark.parametrize('force, assigned, text', [
     (one_team(), 'Ghost', 'Ghost'),
-    (AvailableTeams(persons={}, teams=[]), None, 'no team'),
-    (workforce([Team(name='T', velocity=1.0, sum_fte_at_velocity=1.0,
-                     sprint_length=1)], []), None, 'no capacity')])
+    (AvailableTeams(persons={}, teams=[]), None, 'no team is available'),
+    (workforce([_EMPTY], []), None, 'no team has capacity'),
+    (workforce([_EMPTY], []), 'E', "team 'E' has no capacity")])
 def test_undated_warns(force: AvailableTeams, assigned: Optional[str],
                        text: str) -> None:
     """An item that cannot be worked gets no date and a warning."""

@@ -42,9 +42,14 @@ def test_parse_bare_number(text: str) -> None:
     assert parse_duration(text) is None
 
 
-def test_parse_too_large() -> None:
-    """Test a time too large for a timedelta says no remaining time."""
-    assert parse_duration('999999999999:00:00') is None
+@pytest.mark.parametrize('text', ['999999999999:00:00',
+                                  '999999999w 0d 00:00:00'])
+def test_parse_too_large(text: str) -> None:
+    """Test a time too large for a timedelta says no remaining time.
+
+    The time may be too large in its hours or in its weeks.
+    """
+    assert parse_duration(text) is None
 
 
 @pytest.mark.parametrize('duration, text', [
@@ -53,9 +58,15 @@ def test_parse_too_large() -> None:
     (timedelta(hours=1, minutes=30), '01:30:00'),
     (timedelta(days=1, hours=1, minutes=30, seconds=45), '25:30:45'),
     (timedelta(weeks=1, days=1, hours=2, minutes=30), '194:30:00'),
-    (timedelta(seconds=1.5), '00:00:01.5')])
+    (timedelta(seconds=1.5), '00:00:01.5'),
+    (timedelta(hours=-1, minutes=-30), '-01:30:00'),
+    (timedelta(seconds=-1.5), '-00:00:01.5')])
 def test_format_duration(duration: timedelta, text: str) -> None:
-    """Test a remaining time is written as hours, never as days."""
+    """Test a remaining time is written as hours, never as days.
+
+    A negative time, which a valid remaining time never is, gets a
+    leading minus sign.
+    """
     assert format_duration(duration) == text
 
 

@@ -45,9 +45,11 @@ def candidate_days(memberships: list[Membership]) -> set[date]:
 
     The summed full-time equivalent is constant between the start and end
     boundaries of the memberships and their fte_exceptions, so checking
-    those boundary days is enough to find its maximum. When there are no
-    boundaries (all memberships are fully open) a single day is returned,
-    on which every membership contributes its base full-time equivalent.
+    those boundary days is enough to find its maximum. A period starts a
+    stretch on its first day and ends one on the day after its last day,
+    unless its last day is ``date.max``. The first day, ``date.min``, is
+    always included, as it starts the stretch before every boundary,
+    where the memberships open at the start already count.
 
     Args:
         memberships: The memberships of one person across all teams.
@@ -56,16 +58,17 @@ def candidate_days(memberships: list[Membership]) -> set[date]:
         The set of days on which to evaluate the summed full-time
         equivalent.
     """
-    days: set[date] = set()
+    days = {date.min}
     for membership in memberships:
-        if membership.start_date is not None:
-            days.add(membership.start_date)
-        if membership.end_date is not None:
-            days.add(membership.end_date + timedelta(days=1))
-        for exception in membership.fte_exceptions:
-            days.add(exception.start_date)
-            days.add(exception.end_date + timedelta(days=1))
-    return days or {date.min}
+        periods = [(membership.start_date, membership.end_date)]
+        periods += [(exception.start_date, exception.end_date)
+                    for exception in membership.fte_exceptions]
+        for start, end in periods:
+            if start is not None:
+                days.add(start)
+            if end is not None and end < date.max:
+                days.add(end + timedelta(days=1))
+    return days
 
 
 def check_person_capacity(person_name: str, memberships: list[Membership],

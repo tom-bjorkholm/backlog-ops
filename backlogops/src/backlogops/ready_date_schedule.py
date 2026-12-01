@@ -14,8 +14,9 @@ estimators describe it with a :class:`WorkModel` and share
 
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from typing import Callable, Optional, TextIO
-from backlogops.backlog import Backlog, BacklogItem, Status
+from typing import Callable, Iterator, Optional, TextIO
+from backlogops.backlog import Backlog, BacklogItem, FINISHED_STATUSES, \
+    Status
 from backlogops.available_teams import AvailableTeams, membership_fte_on
 from backlogops.person import Person
 from backlogops.team import Team
@@ -151,7 +152,9 @@ class _Estimator:
     The estimator keeps, for each team, a cursor with the day and the
     work done that day. It dates the work a team itself does on an item;
     lifting a parent's date to its children is done afterwards by
-    :class:`_ParentRollup`.
+    :class:`_ParentRollup`. Where a team is next free is kept by team name
+    and cursor, so a team that is never free is searched once while its
+    cursor stays put, not once for every item.
     """
 
     teams: list[Team]
@@ -159,6 +162,7 @@ class _Estimator:
     cursor: dict[str, _Cursor]
     by_label: dict[str, Team]
     stderr_file: TextIO
+    free: dict[tuple[str, _Cursor], Optional[_Cursor]]
 
     @staticmethod
     def create(teams: AvailableTeams, start: date, stderr_file: TextIO,
@@ -169,24 +173,57 @@ class _Estimator:
         for team in teams.teams:
             for label in [team.name, *team.aliases]:
                 by_label[label.lower()] = team
-        return _Estimator(teams.teams, model, cursor, by_label, stderr_file)
+        return _Estimator(teams.teams, model, cursor, by_label, stderr_file,
+                          {})
 
     def _warn(self, item: BacklogItem, reason: str) -> None:
         """Report that an item cannot be dated and why."""
         print(f'Cannot estimate {item.key!r}: {reason}', file=self.stderr_file)
 
+    def _spare_days(self, team: Team,
+                    cursor: _Cursor) -> Iterator[tuple[date, float, float]]:
+        """Yield each day from a cursor that the team has work to spare.
+
+        Each day comes with the work already done on it and the work to
+        spare, and only days within the horizon are yielded.
+        """
+        day, used = cursor.day, cursor.used
+        limit = day + _HORIZON
+        while day <= limit:
+            available = self.model.capacity(team, day) - used
+            if available > 0.0:
+                yield day, used, available
+            day += _ONE_DAY
+            used = 0.0
+
+    def _free_from(self, team: Team) -> Optional[_Cursor]:
+        """Return where the team can next do work, or None for never."""
+        key = (team.name, self.cursor[team.name])
+        if key not in self.free:
+            spare = next(self._spare_days(team, key[1]), None)
+            self.free[key] = None if spare is None else \
+                _Cursor(spare[0], spare[1])
+        return self.free[key]
+
     def _earliest_team(self) -> Optional[Team]:
-        """Return the team that becomes free earliest, or None."""
-        if not self.teams:
-            return None
-        return min(self.teams, key=lambda team: self.cursor[team.name])
+        """Return the team that can do work earliest, or None.
+
+        A team is free on the first day from its cursor that it has work
+        to spare, so a team without capacity is never chosen. Among teams
+        free at the same point the first one listed is chosen.
+        """
+        free = [(cursor, index, team)
+                for index, team in enumerate(self.teams)
+                if (cursor := self._free_from(team)) is not None]
+        return min(free)[2] if free else None
 
     def _team_for(self, item: BacklogItem) -> Optional[Team]:
         """Return the team that works the item, or None when unknown."""
         if item.team is None:
             team = self._earliest_team()
             if team is None:
-                self._warn(item, 'no team is available')
+                self._warn(item, 'no team has capacity for it' if self.teams
+                           else 'no team is available')
             return team
         team = self.by_label.get(item.team.lower())
         if team is None:
@@ -208,16 +245,10 @@ class _Estimator:
         if work <= 0.0:
             return cursor.day, cursor
         remaining = work
-        day, used = cursor.day, cursor.used
-        limit = day + _HORIZON
-        while day <= limit:
-            available = self.model.capacity(team, day) - used
-            if available > 0.0:
-                if remaining <= available + _EPSILON:
-                    return day, _Cursor(day, used + remaining)
-                remaining -= available
-            day += _ONE_DAY
-            used = 0.0
+        for day, used, available in self._spare_days(team, cursor):
+            if remaining <= available + _EPSILON:
+                return day, _Cursor(day, used + remaining)
+            remaining -= available
         return None
 
     def own_date(self, item: BacklogItem) -> Optional[date]:
@@ -225,12 +256,12 @@ class _Estimator:
 
         Done and rejected items consume no team time and get no date.
         Other items are worked by their assigned team, or by the team
-        that is free earliest, from where that team's cursor stands, for
-        the work the work model gives the item. When the team has no
+        that can do work earliest, from where that team's cursor stands,
+        for the work the work model gives the item. When the team has no
         capacity for the item, or no team is available, the item gets no
         date and a warning is reported.
         """
-        if item.status in (Status.DONE, Status.REJECTED):
+        if item.status in FINISHED_STATUSES:
             return None
         team = self._team_for(item)
         if team is None:
@@ -253,7 +284,10 @@ class _ParentRollup:
     work on the parent itself may be scheduled earlier. The effective
     date of an item is therefore the latest of its own date and the
     effective dates of its children, found recursively. Done and
-    rejected items keep no date and never delay their parent.
+    rejected items keep no date and never delay their parent. An item
+    that cannot be dated, or that has a child that is neither done nor
+    rejected and has no effective date, has no effective date either,
+    since it is never ready.
     """
 
     children: dict[str, list[str]]
@@ -272,24 +306,52 @@ class _ParentRollup:
                 children.setdefault(item.parent_key, []).append(item.key)
         return _ParentRollup(children, own, status, {}, set())
 
+    def _open_children(self, key: str) -> list[str]:
+        """Return the keys of the children neither done nor rejected."""
+        return [child for child in self.children.get(key, [])
+                if self.status.get(child) not in FINISHED_STATUSES]
+
     def effective(self, key: str) -> Optional[date]:
-        """Return the effective ready date of one item key."""
+        """Return the effective ready date of one item key.
+
+        A done or rejected item has no own date, so it gets none. In a
+        parent cycle the item met again counts with its own date only.
+        """
         if key in self.memo:
             return self.memo[key]
-        if self.status.get(key) in (Status.DONE, Status.REJECTED):
-            self.memo[key] = None
-            return None
         if key in self.active:
             return self.own.get(key)
         self.active.add(key)
         dates = [self.own.get(key)]
-        dates += [self.effective(child)
-                  for child in self.children.get(key, [])]
+        dates += [self.effective(child) for child in self._open_children(key)]
         self.active.discard(key)
         known = [day for day in dates if day is not None]
-        result = max(known) if known else None
+        result = max(known) if len(known) == len(dates) else None
         self.memo[key] = result
         return result
+
+    def undated_child(self, key: str) -> Optional[str]:
+        """Return the open child that alone leaves an item undated.
+
+        Returns:
+            The key of the first child, neither done nor rejected, that
+            has no effective date, when it is what leaves an item that
+            has a date of its own without an effective date, else None.
+        """
+        if self.own.get(key) is None or self.effective(key) is not None:
+            return None
+        return next((child for child in self._open_children(key)
+                     if self.effective(child) is None), None)
+
+
+def _warn_undated(backlog: Backlog, rollup: _ParentRollup,
+                  stderr_file: TextIO) -> None:
+    """Report each parent left undated by a child that has no date."""
+    for item in backlog:
+        child = rollup.undated_child(item.key)
+        if child is not None:
+            print(f'Cannot estimate {item.key!r}: its child {child!r} has '
+                  'no estimated date', file=stderr_file)
 
 
 def schedule_ready_dates(backlog: Backlog, available_teams: AvailableTeams,
@@ -299,12 +361,15 @@ def schedule_ready_dates(backlog: Backlog, available_teams: AvailableTeams,
 
     The backlog items are worked in their given order, from the start
     date. Each item is worked by its assigned team, or, when it names no
-    team, by the team that becomes free earliest. Only one team works an
-    item, and a team works one item at a time. When a team's capacity on
-    a day covers more than one item, several items finish on the same
-    day. A parent's date is lifted to be no earlier than its latest
-    child's, and done and rejected items get no date. An item that
-    cannot be dated gets no date and a warning.
+    team, by the team that can do work earliest: the team with the first
+    day, from where it stands, that it has work to spare, so a team
+    without capacity takes no such item. Only one team works an item,
+    and a team works one item at a time. When a team's capacity on a day
+    covers more than one item, several items finish on the same day. A
+    parent's date is lifted to be no earlier than its latest child's,
+    and done and rejected items get no date. An item that cannot be
+    dated gets no date and a warning, and so does a parent of an item
+    that is not done or rejected and has no date.
 
     Args:
         backlog: The backlog to date. The argument is not modified.
@@ -321,5 +386,6 @@ def schedule_ready_dates(backlog: Backlog, available_teams: AvailableTeams,
     own = {item.key: estimator.own_date(item) for item in backlog}
     status = {item.key: item.status for item in backlog}
     rollup = _ParentRollup.create(backlog, own, status)
+    _warn_undated(backlog, rollup, stderr_file)
     return [replace(item, estimated_ready_date=rollup.effective(item.key))
             for item in backlog]

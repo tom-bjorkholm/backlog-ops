@@ -165,10 +165,14 @@ def _back_events(graph: dict[str, list[str]],
 
     A stable topological sort always emits the ready event with the
     smallest original position. This keeps the independent events early
-    and pushes a dependent event as late as its prerequisites allow.
+    and pushes a dependent event as late as its prerequisites allow. A
+    prerequisite event of an item that is not in the backlog is ignored,
+    and the events a dependency cycle keeps from ever being ready follow
+    in their original order, so that no item is lost.
     """
     rank = {event: index for index, event in enumerate(seed)}
-    pending = {event: set(graph.get(event, [])) for event in seed}
+    pending = {event: set(graph.get(event, [])) & rank.keys()
+               for event in seed}
     dependents: dict[str, list[str]] = {}
     for event, dependencies in pending.items():
         for dependency in dependencies:
@@ -184,7 +188,13 @@ def _back_events(graph: dict[str, list[str]],
             pending[dependent].discard(event)
             if not pending[dependent]:
                 heapq.heappush(ready, (rank[dependent], dependent))
-    return order
+    return _with_left_out(order, seed)
+
+
+def _with_left_out(order: list[str], seed: Sequence[str]) -> list[str]:
+    """Append the seed events missing from the order, in seed order."""
+    emitted = set(order)
+    return order + [event for event in seed if event not in emitted]
 
 
 def _topo_item_order(backlog: Backlog, later: bool) -> list[str]:
@@ -317,8 +327,11 @@ def _space_one(order: Sequence[str], key: str, prereqs: set[str],
     their relative order. The key is then placed among the remaining
     items: at the front when it has no prerequisite, at the back when it
     has no dependent, and in the middle otherwise. This places as many
-    other items as possible between the key and its dependencies.
+    other items as possible between the key and its dependencies. An item
+    that is both a prerequisite and a dependent of the key, which only a
+    dependency cycle makes, is placed once, with the prerequisites.
     """
+    dependents = dependents - prereqs
     front = [item for item in order if item in prereqs]
     back = [item for item in order if item in dependents]
     middle = [item for item in order if item != key
@@ -358,6 +371,12 @@ def order_by_dependencies(backlog: Backlog, *, later: bool = False,
     a dependency that constrains the start of an item moves that item;
     a finish-to-finish dependency, which only constrains completion, does
     not move an item by itself.
+
+    A reference to a key that is not in the backlog is ignored. A
+    dependency cycle cannot be honored, but every item is still returned
+    exactly once, in an order that breaks the cycle. Calling
+    :func:`backlogops.check_backlog_consistency` first finds such
+    problems.
 
     Args:
         backlog: The backlog to order. The argument is not modified.

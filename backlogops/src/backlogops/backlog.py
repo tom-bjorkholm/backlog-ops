@@ -4,6 +4,7 @@
 # Copyright (c) 2026, Tom Björkholm
 # MIT License
 
+import math
 import sys
 from datetime import date, timedelta
 from dataclasses import dataclass, field, fields
@@ -49,6 +50,10 @@ class Status(IntEnum):
     REJECTED = auto()
 
 
+FINISHED_STATUSES = (Status.DONE, Status.REJECTED)
+"""The statuses of the backlog items that need no more work."""
+
+
 @dataclass
 class BacklogItem:  # pylint: disable=too-many-instance-attributes
     """Internal representation of a backlog item.
@@ -63,10 +68,11 @@ class BacklogItem:  # pylint: disable=too-many-instance-attributes
              Must not be empty, must not contain whitespace and must
              not contain any of the characters , . ; : ( ) [ ] { }.
         level: The level of the backlog item. Required. Must be an integer.
-        title: The title of the backlog item. Required.
+        title: The title of the backlog item. Required. Must not be empty.
         story_points: The story points of the backlog item, or None
                       when nobody has estimated it yet. May be a
-                      fraction, such as 0.5. What the work on the
+                      fraction, such as 0.5. Must be a finite number
+                      that is not negative. What the work on the
                       item is counted as, which is another matter,
                       is answered by
                       :func:`backlogops.use_story_points`.
@@ -164,13 +170,29 @@ class BacklogItem:  # pylint: disable=too-many-instance-attributes
         check_field_types(self, stderr_file)
 
     def _check_key_constraints(self, stderr_file: TextIO) -> None:
-        """Check the key, release and dependency keys for valid syntax."""
+        """Check the key, title, release, team and dependency keys."""
         check_key_syntax('key', self.key, stderr_file)
         if self.release is not None:
             check_label_syntax('release', self.release, stderr_file)
+        for name in ('title', 'team'):
+            if getattr(self, name) == '':
+                report_bad_value(name, '', 'must not be empty', stderr_file)
         for dep_field in DEPENDENCY_FIELDS:
             for index, dep_key in enumerate(getattr(self, dep_field)):
                 check_key_syntax(f'{dep_field}[{index}]', dep_key, stderr_file)
+
+    def _check_story_points(self, stderr_file: TextIO) -> None:
+        """Check that the story points, when given, are an amount of work.
+
+        NaN and an infinity are no amount of work, and neither is a
+        negative number.
+        """
+        points = self.story_points
+        if points is not None and not (math.isfinite(points)
+                                       and points >= 0.0):
+            report_bad_value('story_points', points,
+                             'must be a finite number that is not negative',
+                             stderr_file)
 
     def _check_remaining_time(self, stderr_file: TextIO) -> None:
         """Check that the remaining time, when given, is not negative."""
@@ -195,10 +217,12 @@ class BacklogItem:  # pylint: disable=too-many-instance-attributes
 
         The documented constraints are checked on all member variables.
         Field types are verified, the key, release and dependency keys
-        are checked for valid syntax, the remaining time is checked not
-        to be negative, and the extra fields are checked not to shadow a
-        named field. References between items are not
-        checked here; that is done by :func:`check_backlog_consistency`.
+        are checked for valid syntax, the title and the team are checked
+        not to be empty, the story points are checked to be finite and not
+        negative, the remaining time is checked not to be negative, and the
+        extra fields are checked not to shadow a named field. References
+        between items are not checked here; that is done by
+        :func:`check_backlog_consistency`.
 
         Args:
             stderr_file: The file to report errors to.
@@ -210,6 +234,7 @@ class BacklogItem:  # pylint: disable=too-many-instance-attributes
         """
         self._check_field_types(stderr_file)
         self._check_key_constraints(stderr_file)
+        self._check_story_points(stderr_file)
         self._check_remaining_time(stderr_file)
         self._check_no_field_shadow(stderr_file)
 

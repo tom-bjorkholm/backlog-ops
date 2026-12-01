@@ -240,6 +240,18 @@ def test_order_est_none() -> None:
     assert [release.name for release in result] == ['B', 'A']
 
 
+@pytest.mark.parametrize('by_estimated', [False, True])
+def test_order_none_last(by_estimated: bool) -> None:
+    """Test a missing date goes after even the last representable date.
+
+    Releases without a date keep their original order at the end.
+    """
+    releases = [_rel('A'), _rel('B', date.max, date.max), _rel('C'),
+                _rel('D', date.min, date.min)]
+    result = order_releases_by_date(releases, by_estimated, NoTextIO())
+    assert [release.name for release in result] == ['D', 'B', 'A', 'C']
+
+
 def test_order_stable_ties() -> None:
     """Test releases sharing a date keep their original order."""
     day = date(2026, 1, 1)

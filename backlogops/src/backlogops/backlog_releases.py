@@ -244,7 +244,8 @@ class BacklogReleases:
             self.backlog, available_teams, start_date, stderr_file,
             default_story_points=default_story_points)
         self.releases, changes = estimate_release_dates(self.releases,
-                                                        self.backlog)
+                                                        self.backlog,
+                                                        stderr_file)
         return changes
 
     def estimate_rt_ready_date(self, available_teams: AvailableTeams,
@@ -280,7 +281,8 @@ class BacklogReleases:
                                               remaining_time_config,
                                               start_date, stderr_file)
         self.releases, changes = estimate_release_dates(self.releases,
-                                                        self.backlog)
+                                                        self.backlog,
+                                                        stderr_file)
         return changes
 
     def set_plan_from_estimate(self, stderr_file: TextIO = sys.stderr) -> None:

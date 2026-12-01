@@ -15,7 +15,7 @@ story points and velocity.
 import sys
 from datetime import date
 from typing import Callable, Optional, TextIO
-from backlogops.backlog import Backlog, BacklogItem, Status
+from backlogops.backlog import Backlog, BacklogItem, FINISHED_STATUSES
 from backlogops.available_teams import AvailableTeams
 from backlogops.ready_date_schedule import WorkModel, schedule_ready_dates, \
     team_hours
@@ -56,7 +56,7 @@ def _seconds_of(item: BacklogItem, config: RemainingTimeConfig,
     time when it guesses nothing. Like the default story points, the
     guess is used only here and is never stored on the item.
     """
-    if item.status in (Status.DONE, Status.REJECTED):
+    if item.status in FINISHED_STATUSES:
         return 0.0
     if item.remaining_time is not None:
         return item.remaining_time.total_seconds()
@@ -98,8 +98,9 @@ def estimate_rt_ready_date(backlog: Backlog, available_teams: AvailableTeams,
     a team works one item at a time. When a team's capacity on a day
     covers more than one item, several items finish on the same day. A
     parent's date is lifted to be no earlier than its latest child's,
-    and a finished child does not delay its parent. Dependencies between
-    items are not considered.
+    and a finished child does not delay its parent, but a parent of a
+    child that is not finished and gets no estimated date gets no
+    estimated date either. Dependencies between items are not considered.
 
     What differs is how much work an item is and how fast a team does
     it. An item is worked with its remaining time, which is ideal focused

@@ -150,6 +150,24 @@ def test_reask_number() -> None:
     assert not team.members
 
 
+def test_no_members_chosen() -> None:
+    """Test an empty members matrix asks no FTE exceptions for the team.
+
+    A person exists but none is chosen, so the team has no members and
+    the sum of full-time equivalents starts on zero, which is refused
+    until a positive sum is entered.
+    """
+    answers = (COMPANY + _ADA + _TEAM_T + DONE + _KEEP_VELOCITY
+               + ['', '', '2'])
+    teams, out = run_teams_out(answers)
+    assert 'Periods when a member works another share' not in out
+    assert 'T: The sum of full-time equivalents must be positive.' in out
+    team = teams.teams[0]
+    assert not team.members
+    assert team.sum_fte_at_velocity == 2.0
+    assert sorted(teams.persons) == ['ada']
+
+
 def test_company_holidays() -> None:
     """Test one company holiday period is captured in the periods matrix.
 

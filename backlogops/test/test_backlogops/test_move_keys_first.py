@@ -61,14 +61,19 @@ REORDER_CASES = [
     ([('A', 1, None), ('E1', 2, None), ('S1', 1, 'E1'), ('B', 1, None)],
      ['E1'], ['S1', 'E1', 'A', 'B']),
     ([('S1', 1, 'E1'), ('E1', 2, None)],
-     ['E1'], ['E1', 'S1'])]
+     ['E1'], ['E1', 'S1']),
+    ([('S1', 1, 'E1'), ('E1', 2, None), ('T1', 0, 'S1')],
+     ['E1'], ['T1', 'E1', 'S1']),
+    ([('A', 1, 'B'), ('B', 1, 'A'), ('C', 1, None)],
+     ['A'], ['B', 'A', 'C'])]
 REORDER_IDS = [
     'flat_keeps_rest_order', 'children_before_named_parent',
     'grandchild_nested_postorder', 'chain_postorder',
     'chain_named_epic_after_initiative', 'named_child_after_named_parent',
     'siblings_keep_backlog_order', 'two_subtrees_in_key_order',
     'several_grandchildren', 'unrelated_items_kept_last',
-    'descendant_before_ancestor_not_pulled']
+    'descendant_before_ancestor_not_pulled',
+    'grandchild_pulled_past_unpulled_child', 'parent_cycle_terminates']
 
 
 @pytest.mark.parametrize('specs,keys,expected', REORDER_CASES, ids=REORDER_IDS)

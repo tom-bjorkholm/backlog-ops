@@ -250,9 +250,20 @@ def test_internal_type_errors(field_name: str, value: object) -> None:
     ('release', 'R1 '),
     ('release', 'R\t1'),
     ('release', 'R\n1'),
-    ('release', 'R\x1b1')])
+    ('release', 'R\x1b1'),
+    ('team', ''),
+    ('title', ''),
+    ('story_points', -1.0),
+    ('story_points', -1),
+    ('story_points', float('nan')),
+    ('story_points', float('inf')),
+    ('story_points', float('-inf'))])
 def test_internal_value_err(field_name: str, value: object) -> None:
-    """Test invalid key or release syntax is reported as a ValueError."""
+    """Test an invalid value is reported as a ValueError.
+
+    The key or release syntax may be invalid, the title or the team
+    empty, or the story points negative or no number of points at all.
+    """
     item = _valid_item()
     setattr(item, field_name, value)
     with pytest.raises(ValueError):

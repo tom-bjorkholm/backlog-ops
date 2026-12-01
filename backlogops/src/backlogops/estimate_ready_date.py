@@ -123,7 +123,9 @@ def estimate_ready_date(backlog: Backlog, available_teams: AvailableTeams,
     A parent's estimated date is lifted to be no earlier than its latest
     child's, applied through the whole hierarchy, because a parent cannot
     be ready before its children even though work on the parent itself
-    may be scheduled earlier. A finished child does not delay its parent.
+    may be scheduled earlier. A finished child does not delay its parent,
+    but a parent of a child that is not finished and gets no estimated
+    date gets no estimated date either.
 
     Dependencies between items are not considered; the backlog is assumed
     to be ordered so that the teams can work the items in order. When an

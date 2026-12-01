@@ -4,10 +4,11 @@
 # Copyright (c) 2026, Tom Björkholm
 # MIT License
 
+import sys
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from typing import NamedTuple, Optional
-from backlogops.backlog import Backlog, BacklogItem
+from typing import NamedTuple, Optional, TextIO
+from backlogops.backlog import Backlog, BacklogItem, FINISHED_STATUSES
 from backlogops.releases import Releases
 
 
@@ -69,49 +70,74 @@ def _check_buffer(buffer: timedelta) -> None:
         raise ValueError('buffer must not be negative')
 
 
-def _latest_per_release(backlog: Backlog) -> dict[str, date]:
-    """Return the latest estimated ready date assigned to each release.
+def _open_per_release(backlog: Backlog) -> dict[str, list[BacklogItem]]:
+    """Return the items that still need work, grouped by their release.
 
-    A backlog item adds to the result only when it names a release and
-    carries an estimated ready date. A release named by no such item is
-    absent from the result.
+    A done or rejected item, and an item that names no release, is left
+    out, so a release named by no other item is absent from the result.
     """
-    latest: dict[str, date] = {}
+    grouped: dict[str, list[BacklogItem]] = {}
     for item in backlog:
-        ready = item.estimated_ready_date
-        if item.release is None or ready is None:
-            continue
-        current = latest.get(item.release)
-        if current is None or ready > current:
-            latest[item.release] = ready
-    return latest
+        if item.release is not None and \
+                item.status not in FINISHED_STATUSES:
+            grouped.setdefault(item.release, []).append(item)
+    return grouped
 
 
-def estimate_release_dates(releases: Releases, backlog: Backlog) \
+def _release_estimate(name: str, items: list[BacklogItem],
+                      stderr_file: TextIO) -> Optional[date]:
+    """Return the estimated date of a release from its open items.
+
+    The date is the latest estimated ready date of the items. A release
+    with an item that has no estimated ready date is never ready, so it
+    gets no date, and the items that leave it undated are reported.
+    """
+    undated = [item.key for item in items
+               if item.estimated_ready_date is None]
+    if undated:
+        keys = ', '.join(repr(key) for key in undated)
+        print(f'Release {name!r} cannot be given an estimated date, as it '
+              f'contains backlog items without an estimated ready date: '
+              f'{keys}', file=stderr_file)
+        return None
+    return max((item.estimated_ready_date for item in items
+                if item.estimated_ready_date is not None), default=None)
+
+
+def estimate_release_dates(releases: Releases, backlog: Backlog,
+                           stderr_file: TextIO = sys.stderr) \
         -> ReleasesAndDateChanges:
     """Find estimated release dates from backlog item estimates.
 
     For each release, the estimated date is set to the latest estimated
-    ready date of the backlog items assigned to the release. A release
-    with no assigned item that carries an estimated ready date gets no
-    estimated date (``None``). A change is recorded only for a release
-    whose estimated date actually changes.
+    ready date of the backlog items assigned to the release that still
+    need work, that is the items that are neither done nor rejected. A
+    release with no such item gets no estimated date (``None``). A
+    release with such an item that has no estimated ready date, which an
+    estimate leaves for an item it cannot date, gets no estimated date
+    either, since it is never ready, and that is reported naming the
+    release and the items. A change is recorded only for a release whose
+    estimated date actually changes.
 
     Args:
         releases: The releases to find the estimated dates for.
                   The argument is not modified.
         backlog: The already estimated backlog to find the estimated dates
                  from. The argument is not modified.
+        stderr_file: The file to report a release that gets no date for
+            an undated item to.
 
     Returns:
         The releases with updated estimated dates and a record of how
         the estimated release dates were changed.
     """
-    latest = _latest_per_release(backlog)
+    grouped = _open_per_release(backlog)
     new_releases: Releases = []
     changes: ReleaseDateChanges = []
     for release in releases:
-        new_date = latest.get(release.name)
+        new_date = _release_estimate(release.name,
+                                     grouped.get(release.name, []),
+                                     stderr_file)
         if new_date != release.estimated_date:
             changes.append(ReleaseDateChange(release.name,
                                              release.estimated_date, new_date))

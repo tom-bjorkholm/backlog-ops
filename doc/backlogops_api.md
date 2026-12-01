@@ -202,6 +202,7 @@
 * [backlogops.backlog](#backlogops.backlog)
   * [DEPENDENCY\_FIELDS](#backlogops.backlog.DEPENDENCY_FIELDS)
   * [Status](#backlogops.backlog.Status)
+  * [FINISHED\_STATUSES](#backlogops.backlog.FINISHED_STATUSES)
   * [BacklogItem](#backlogops.backlog.BacklogItem)
     * [to\_dict](#backlogops.backlog.BacklogItem.to_dict)
     * [check\_consistency](#backlogops.backlog.BacklogItem.check_consistency)
@@ -552,9 +553,11 @@ Return the days where the summed full-time equivalent can change.
 
 The summed full-time equivalent is constant between the start and end
 boundaries of the memberships and their fte_exceptions, so checking
-those boundary days is enough to find its maximum. When there are no
-boundaries (all memberships are fully open) a single day is returned,
-on which every membership contributes its base full-time equivalent.
+those boundary days is enough to find its maximum. A period starts a
+stretch on its first day and ends one on the day after its last day,
+unless its last day is ``date.max``. The first day, ``date.min``, is
+always included, as it starts the stretch before every boundary,
+where the memberships open at the start already count.
 
 **Arguments**:
 
@@ -1008,8 +1011,9 @@ the team that becomes free earliest. Only one team works an item, and
 a team works one item at a time. When a team's capacity on a day
 covers more than one item, several items finish on the same day. A
 parent's date is lifted to be no earlier than its latest child's,
-and a finished child does not delay its parent. Dependencies between
-items are not considered.
+and a finished child does not delay its parent, but a parent of a
+child that is not finished and gets no estimated date gets no
+estimated date either. Dependencies between items are not considered.
 
 What differs is how much work an item is and how fast a team does
 it. An item is worked with its remaining time, which is ideal focused
@@ -4775,6 +4779,12 @@ The meaning of each status is:
 The same holds for the remaining time of an item when the ready
 date is estimated from remaining time.
 
+<a id="backlogops.backlog.FINISHED_STATUSES"></a>
+
+#### FINISHED\_STATUSES
+
+The statuses of the backlog items that need no more work.
+
 <a id="backlogops.backlog.BacklogItem"></a>
 
 ## BacklogItem Objects
@@ -4796,10 +4806,11 @@ Fields:
          Must not be empty, must not contain whitespace and must
          not contain any of the characters , . ; : ( ) [ ] { }.
     level: The level of the backlog item. Required. Must be an integer.
-    title: The title of the backlog item. Required.
+    title: The title of the backlog item. Required. Must not be empty.
     story_points: The story points of the backlog item, or None
                   when nobody has estimated it yet. May be a
-                  fraction, such as 0.5. What the work on the
+                  fraction, such as 0.5. Must be a finite number
+                  that is not negative. What the work on the
                   item is counted as, which is another matter,
                   is answered by
                   :func:`backlogops.use_story_points`.
@@ -4866,10 +4877,12 @@ Check the internal consistency of the backlog item.
 
 The documented constraints are checked on all member variables.
 Field types are verified, the key, release and dependency keys
-are checked for valid syntax, the remaining time is checked not
-to be negative, and the extra fields are checked not to shadow a
-named field. References between items are not
-checked here; that is done by :func:`check_backlog_consistency`.
+are checked for valid syntax, the title and the team are checked
+not to be empty, the story points are checked to be finite and not
+negative, the remaining time is checked not to be negative, and the
+extra fields are checked not to shadow a named field. References
+between items are not checked here; that is done by
+:func:`check_backlog_consistency`.
 
 **Arguments**:
 
@@ -5840,17 +5853,23 @@ Releases and their date changes.
 #### estimate\_release\_dates
 
 ```python
-def estimate_release_dates(releases: Releases,
-                           backlog: Backlog) -> ReleasesAndDateChanges
+def estimate_release_dates(
+        releases: Releases,
+        backlog: Backlog,
+        stderr_file: TextIO = sys.stderr) -> ReleasesAndDateChanges
 ```
 
 Find estimated release dates from backlog item estimates.
 
 For each release, the estimated date is set to the latest estimated
-ready date of the backlog items assigned to the release. A release
-with no assigned item that carries an estimated ready date gets no
-estimated date (``None``). A change is recorded only for a release
-whose estimated date actually changes.
+ready date of the backlog items assigned to the release that still
+need work, that is the items that are neither done nor rejected. A
+release with no such item gets no estimated date (``None``). A
+release with such an item that has no estimated ready date, which an
+estimate leaves for an item it cannot date, gets no estimated date
+either, since it is never ready, and that is reported naming the
+release and the items. A change is recorded only for a release whose
+estimated date actually changes.
 
 **Arguments**:
 
@@ -5858,6 +5877,8 @@ whose estimated date actually changes.
   The argument is not modified.
 - `backlog` - The already estimated backlog to find the estimated dates
   from. The argument is not modified.
+- `stderr_file` - The file to report a release that gets no date for
+  an undated item to.
   
 
 **Returns**:
@@ -7184,12 +7205,15 @@ Return the backlog with ready dates from scheduling its work.
 
 The backlog items are worked in their given order, from the start
 date. Each item is worked by its assigned team, or, when it names no
-team, by the team that becomes free earliest. Only one team works an
-item, and a team works one item at a time. When a team's capacity on
-a day covers more than one item, several items finish on the same
-day. A parent's date is lifted to be no earlier than its latest
-child's, and done and rejected items get no date. An item that
-cannot be dated gets no date and a warning.
+team, by the team that can do work earliest: the team with the first
+day, from where it stands, that it has work to spare, so a team
+without capacity takes no such item. Only one team works an item,
+and a team works one item at a time. When a team's capacity on a day
+covers more than one item, several items finish on the same day. A
+parent's date is lifted to be no earlier than its latest child's,
+and done and rejected items get no date. An item that cannot be
+dated gets no date and a warning, and so does a parent of an item
+that is not done or rejected and has no date.
 
 **Arguments**:
 
@@ -8789,12 +8813,14 @@ accepts and the remaining mapped fields are then set through an update.
 Sub-tasks are created last, after their parents exist, and each is
 created with its parent issue key. An item whose creation Jira refuses
 is collected in ``failed`` with a concise reason, and the other items
-are still added. Once every issue exists, each stored copy's parent
-and dependency keys are remapped to the assigned Jira keys, and each
-created issue is transitioned to a Jira status matching the item's
-status; an issue that cannot be matched is collected in
-``status_mismatch``. A field value Jira refuses on a created issue is
-collected in ``failed_fields`` and does not cost the item its issue,
+are still added, except a sub-task of such an item, which is collected
+in ``failed`` too, as its parent does not exist. Once every issue
+exists, each stored copy's parent and dependency keys are remapped to
+the assigned Jira keys, and each created issue is transitioned to a
+Jira status matching the item's status; an issue that cannot be
+matched is collected in ``status_mismatch``. A field value Jira
+refuses on a created issue is collected in ``failed_fields`` and does
+not cost the item its issue,
 and a release that is not a version of the project is warned about
 before anything is created. Finally the parent link of each
 non-sub-task and the mapped dependency links are written to Jira using
@@ -10089,6 +10115,12 @@ a dependency that constrains the start of an item moves that item;
 a finish-to-finish dependency, which only constrains completion, does
 not move an item by itself.
 
+A reference to a key that is not in the backlog is ignored. A
+dependency cycle cannot be honored, but every item is still returned
+exactly once, in an order that breaks the cycle. Calling
+:func:`backlogops.check_backlog_consistency` first finds such
+problems.
+
 **Arguments**:
 
 - `backlog` - The backlog to order. The argument is not modified.
@@ -10484,7 +10516,9 @@ level.
 A parent's estimated date is lifted to be no earlier than its latest
 child's, applied through the whole hierarchy, because a parent cannot
 be ready before its children even though work on the parent itself
-may be scheduled earlier. A finished child does not delay its parent.
+may be scheduled earlier. A finished child does not delay its parent,
+but a parent of a child that is not finished and gets no estimated
+date gets no estimated date either.
 
 Dependencies between items are not considered; the backlog is assumed
 to be ordered so that the teams can work the items in order. When an

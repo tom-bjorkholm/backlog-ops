@@ -170,14 +170,65 @@ def test_diamond_two_prereqs() -> None:
         assert position['A'] < position['C'] < position['D']
 
 
-def test_dangling_dep() -> None:
+@pytest.mark.parametrize('later', [False, True])
+@pytest.mark.parametrize('gone', [_item('B', f2s=['A', 'GONE']),
+                                  _item('B', f2f=['A', 'GONE']),
+                                  _item('B', s2s=['A', 'GONE']),
+                                  _item('B', s2s=['A'], parent='GONE')])
+def test_dangling_dep(later: bool, gone: BacklogItem) -> None:
     """Test a dependency on a key not in the backlog is tolerated.
 
-    The ordering assumes a consistent backlog but degrades gracefully: a
-    reference to a missing key is ignored rather than dropping the item.
+    The ordering assumes a consistent backlog but degrades gracefully in
+    both directions: a reference to a missing key, also a missing parent,
+    is ignored rather than dropping the item.
     """
-    backlog = [_item('B', f2s=['A', 'GONE']), _item('A')]
-    assert _run(backlog) == ['A', 'B']
+    backlog = [gone, _item('X'), _item('A')]
+    order = _run(backlog, later=later)
+    assert sorted(order) == ['A', 'B', 'X']
+    if not gone.depends_on_f2f:
+        assert order.index('A') < order.index('B')
+
+
+_CYCLE = [_item('A', s2s=['B']), _item('B', f2s=['A']), _item('C')]
+"""A backlog whose items A and B depend on each other."""
+
+
+@pytest.mark.parametrize('later', [False, True])
+@pytest.mark.parametrize('mode', list(DependencyMode))
+@pytest.mark.parametrize('space', [None, 'A', 'C'])
+def test_cycle_kept(later: bool, mode: DependencyMode,
+                    space: Optional[str]) -> None:
+    """Test a dependency cycle neither loses nor repeats an item."""
+    order = _run(_CYCLE, later=later, mode=mode, space_around=space)
+    assert sorted(order) == ['A', 'B', 'C']
+
+
+_MIXED = [_item('F', parent='E'), _item('I1'), _item('C', s2s=['B']),
+          _item('I2'), _item('B', f2s=['A']), _item('E', f2s=['C']),
+          _item('I3'), _item('A'), _item('G', f2f=['A']), _item('I4'),
+          _item('I5'), _item('I6'), _item('I7'), _item('I8'), _item('I9'),
+          _item('I10'), _item('I11'), _item('I12'), _item('I13'),
+          _item('I14')]
+"""Dependency chains of every kind among independent items, twenty items
+in all, so that two space_around keys are allowed."""
+
+
+@pytest.mark.parametrize('later', [False, True])
+@pytest.mark.parametrize('mode', list(DependencyMode))
+@pytest.mark.parametrize('space', [None, 'B', ['C', 'I2'], ['A', 'E']])
+def test_options_respected(later: bool, mode: DependencyMode,
+                           space: Optional[str | list[str]]) -> None:
+    """Test every combination of options honors every start constraint.
+
+    Whatever the direction, the mode and the space_around keys, each item
+    is returned once and comes after all of its start prerequisites.
+    """
+    order = _run(_MIXED, later=later, mode=mode, space_around=space)
+    assert sorted(order) == sorted(_keys(_MIXED))
+    position = {key: index for index, key in enumerate(order)}
+    before, _ = precedence_relations(_MIXED)
+    for key, prerequisites in before.items():
+        assert all(position[pre] < position[key] for pre in prerequisites)
 
 
 @pytest.mark.parametrize('count, expected', [

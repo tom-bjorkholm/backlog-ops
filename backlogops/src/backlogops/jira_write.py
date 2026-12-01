@@ -650,12 +650,26 @@ def _record_refused_fields(collected: list[FailedField], item: BacklogItem,
               f'{reason}.', file=stderr_file)
 
 
+def _parent_refusal(parent: Optional[str], acc: _Added) -> Optional[str]:
+    """Return why a sub-task is not created, when its parent was refused.
+
+    The parent of a sub-task is created earlier in the same run, so a
+    parent whose creation Jira refused does not exist, and a sub-task
+    under it would only be refused for a parent Jira cannot find.
+    """
+    if parent is not None and \
+            any(fail.item.key == parent for fail in acc.refused.items):
+        return f'its parent {parent!r} was not created in Jira'
+    return None
+
+
 def _add_item(ctx: _WriteContext, item: BacklogItem, existing: set[str],
               acc: _Added, stderr_file: TextIO) -> None:
     """Create one not-yet-present item and record it in the accumulator.
 
-    An already-present item is copied into ``already``. A refused create is
-    recorded in ``failed``. A created item is copied with its Jira key,
+    An already-present item is copied into ``already``. A refused create,
+    and a sub-task whose parent's create was refused, is recorded in
+    ``failed``. A created item is copied with its Jira key,
     recorded in ``stored``, ``key_map`` and ``issues``, and its status is
     reconciled. Only a refused create fails the item: once Jira has
     created the issue the key is kept, and the fields its edit screen does
@@ -664,8 +678,12 @@ def _add_item(ctx: _WriteContext, item: BacklogItem, existing: set[str],
     if item.key in existing:
         acc.already.append(copy.deepcopy(item))
         return
+    parent = _subtask_parent(item, ctx, acc.key_map)
+    reason = _parent_refusal(parent, acc)
+    if reason is not None:
+        acc.refused.items.append(FailedItem(copy.deepcopy(item), reason))
+        return
     try:
-        parent = _subtask_parent(item, ctx, acc.key_map)
         created = _create_issue(ctx, item, parent)
     except JIRAError as error:
         failed = FailedItem(copy.deepcopy(item), _jira_reason(error))
@@ -763,12 +781,14 @@ def add_backlog_to_jira(connections: JiraConnections, preset_name: str,
     Sub-tasks are created last, after their parents exist, and each is
     created with its parent issue key. An item whose creation Jira refuses
     is collected in ``failed`` with a concise reason, and the other items
-    are still added. Once every issue exists, each stored copy's parent
-    and dependency keys are remapped to the assigned Jira keys, and each
-    created issue is transitioned to a Jira status matching the item's
-    status; an issue that cannot be matched is collected in
-    ``status_mismatch``. A field value Jira refuses on a created issue is
-    collected in ``failed_fields`` and does not cost the item its issue,
+    are still added, except a sub-task of such an item, which is collected
+    in ``failed`` too, as its parent does not exist. Once every issue
+    exists, each stored copy's parent and dependency keys are remapped to
+    the assigned Jira keys, and each created issue is transitioned to a
+    Jira status matching the item's status; an issue that cannot be
+    matched is collected in ``status_mismatch``. A field value Jira
+    refuses on a created issue is collected in ``failed_fields`` and does
+    not cost the item its issue,
     and a release that is not a version of the project is warned about
     before anything is created. Finally the parent link of each
     non-sub-task and the mapped dependency links are written to Jira using

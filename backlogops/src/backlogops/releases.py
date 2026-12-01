@@ -187,9 +187,9 @@ def order_releases_by_date(releases: Releases, by_estimated: bool = False,
     """
     _ = stderr_file
 
-    def sort_key(release: Release) -> date:
-        """Return the chosen date, or ``date.max`` when it is None."""
+    def sort_key(release: Release) -> tuple[bool, date]:
+        """Return whether the chosen date is missing, then the date."""
         chosen = release.estimated_date if by_estimated \
             else release.planned_date
-        return chosen if chosen is not None else date.max
+        return chosen is None, date.min if chosen is None else chosen
     return sorted(releases, key=sort_key)

@@ -33,6 +33,14 @@ The estimate works in story points; to estimate from [remaining
 time](01_configuration.md#remaining-time-estimates) instead, see [the next
 section](#estimate-ready-dates-from-remaining-time).
 
+An item without a team goes to the team that can start work on it first,
+so a team without members, or whose members only join later, takes no such
+item until it can work. An item that cannot be dated — it names a team that
+is not in the workforce, or no team has capacity for it — gets no estimated
+date and a warning. Its parents, and a release it belongs to, then get no
+estimated date either, with a message naming the item, because they cannot
+be ready before it. Done and rejected items never hold anything back.
+
 **CLI**
 
 ```sh

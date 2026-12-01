@@ -433,6 +433,7 @@
 * [backlogops.backlog](#backlogops.backlog)
   * [DEPENDENCY\_FIELDS](#backlogops.backlog.DEPENDENCY_FIELDS)
   * [Status](#backlogops.backlog.Status)
+  * [FINISHED\_STATUSES](#backlogops.backlog.FINISHED_STATUSES)
   * [BacklogItem](#backlogops.backlog.BacklogItem)
     * [\_\_getitem\_\_](#backlogops.backlog.BacklogItem.__getitem__)
     * [\_\_setitem\_\_](#backlogops.backlog.BacklogItem.__setitem__)
@@ -440,6 +441,7 @@
     * [to\_dict](#backlogops.backlog.BacklogItem.to_dict)
     * [\_check\_field\_types](#backlogops.backlog.BacklogItem._check_field_types)
     * [\_check\_key\_constraints](#backlogops.backlog.BacklogItem._check_key_constraints)
+    * [\_check\_story\_points](#backlogops.backlog.BacklogItem._check_story_points)
     * [\_check\_remaining\_time](#backlogops.backlog.BacklogItem._check_remaining_time)
     * [\_check\_no\_field\_shadow](#backlogops.backlog.BacklogItem._check_no_field_shadow)
     * [check\_consistency](#backlogops.backlog.BacklogItem.check_consistency)
@@ -524,7 +526,8 @@
   * [ReleaseDateChange](#backlogops.release_backlog_updates.ReleaseDateChange)
   * [ReleasesAndDateChanges](#backlogops.release_backlog_updates.ReleasesAndDateChanges)
   * [\_check\_buffer](#backlogops.release_backlog_updates._check_buffer)
-  * [\_latest\_per\_release](#backlogops.release_backlog_updates._latest_per_release)
+  * [\_open\_per\_release](#backlogops.release_backlog_updates._open_per_release)
+  * [\_release\_estimate](#backlogops.release_backlog_updates._release_estimate)
   * [estimate\_release\_dates](#backlogops.release_backlog_updates.estimate_release_dates)
   * [release\_plan\_on\_estimate](#backlogops.release_backlog_updates.release_plan_on_estimate)
   * [\_dated\_releases](#backlogops.release_backlog_updates._dated_releases)
@@ -685,13 +688,18 @@
   * [\_Estimator](#backlogops.ready_date_schedule._Estimator)
     * [create](#backlogops.ready_date_schedule._Estimator.create)
     * [\_warn](#backlogops.ready_date_schedule._Estimator._warn)
+    * [\_spare\_days](#backlogops.ready_date_schedule._Estimator._spare_days)
+    * [\_free\_from](#backlogops.ready_date_schedule._Estimator._free_from)
     * [\_earliest\_team](#backlogops.ready_date_schedule._Estimator._earliest_team)
     * [\_team\_for](#backlogops.ready_date_schedule._Estimator._team_for)
     * [\_advance](#backlogops.ready_date_schedule._Estimator._advance)
     * [own\_date](#backlogops.ready_date_schedule._Estimator.own_date)
   * [\_ParentRollup](#backlogops.ready_date_schedule._ParentRollup)
     * [create](#backlogops.ready_date_schedule._ParentRollup.create)
+    * [\_open\_children](#backlogops.ready_date_schedule._ParentRollup._open_children)
     * [effective](#backlogops.ready_date_schedule._ParentRollup.effective)
+    * [undated\_child](#backlogops.ready_date_schedule._ParentRollup.undated_child)
+  * [\_warn\_undated](#backlogops.ready_date_schedule._warn_undated)
   * [schedule\_ready\_dates](#backlogops.ready_date_schedule.schedule_ready_dates)
 * [backlogops.estimate\_wizard](#backlogops.estimate_wizard)
   * [\_GuessKind](#backlogops.estimate_wizard._GuessKind)
@@ -958,6 +966,7 @@
   * [\_write\_parent\_link](#backlogops.jira_write._write_parent_link)
   * [\_write\_item\_links](#backlogops.jira_write._write_item_links)
   * [\_record\_refused\_fields](#backlogops.jira_write._record_refused_fields)
+  * [\_parent\_refusal](#backlogops.jira_write._parent_refusal)
   * [\_add\_item](#backlogops.jira_write._add_item)
   * [\_write\_new\_items](#backlogops.jira_write._write_new_items)
   * [\_project\_versions](#backlogops.jira_write._project_versions)
@@ -1161,6 +1170,7 @@
   * [\_seed\_events](#backlogops.order_by_dependencies._seed_events)
   * [\_forward\_events](#backlogops.order_by_dependencies._forward_events)
   * [\_back\_events](#backlogops.order_by_dependencies._back_events)
+  * [\_with\_left\_out](#backlogops.order_by_dependencies._with_left_out)
   * [\_topo\_item\_order](#backlogops.order_by_dependencies._topo_item_order)
   * [\_merge\_even](#backlogops.order_by_dependencies._merge_even)
   * [\_arrange\_by\_mode](#backlogops.order_by_dependencies._arrange_by_mode)
@@ -1368,9 +1378,11 @@ Return the days where the summed full-time equivalent can change.
 
 The summed full-time equivalent is constant between the start and end
 boundaries of the memberships and their fte_exceptions, so checking
-those boundary days is enough to find its maximum. When there are no
-boundaries (all memberships are fully open) a single day is returned,
-on which every membership contributes its base full-time equivalent.
+those boundary days is enough to find its maximum. A period starts a
+stretch on its first day and ends one on the day after its last day,
+unless its last day is ``date.max``. The first day, ``date.min``, is
+always included, as it starts the stretch before every boundary,
+where the memberships open at the start already count.
 
 **Arguments**:
 
@@ -2073,8 +2085,9 @@ the team that becomes free earliest. Only one team works an item, and
 a team works one item at a time. When a team's capacity on a day
 covers more than one item, several items finish on the same day. A
 parent's date is lifted to be no earlier than its latest child's,
-and a finished child does not delay its parent. Dependencies between
-items are not considered.
+and a finished child does not delay its parent, but a parent of a
+child that is not finished and gets no estimated date gets no
+estimated date either. Dependencies between items are not considered.
 
 What differs is how much work an item is and how fast a team does
 it. An item is worked with its remaining time, which is ideal focused
@@ -8260,6 +8273,12 @@ The meaning of each status is:
 The same holds for the remaining time of an item when the ready
 date is estimated from remaining time.
 
+<a id="backlogops.backlog.FINISHED_STATUSES"></a>
+
+#### FINISHED\_STATUSES
+
+The statuses of the backlog items that need no more work.
+
 <a id="backlogops.backlog.BacklogItem"></a>
 
 ## BacklogItem Objects
@@ -8281,10 +8300,11 @@ Fields:
          Must not be empty, must not contain whitespace and must
          not contain any of the characters , . ; : ( ) [ ] { }.
     level: The level of the backlog item. Required. Must be an integer.
-    title: The title of the backlog item. Required.
+    title: The title of the backlog item. Required. Must not be empty.
     story_points: The story points of the backlog item, or None
                   when nobody has estimated it yet. May be a
-                  fraction, such as 0.5. What the work on the
+                  fraction, such as 0.5. Must be a finite number
+                  that is not negative. What the work on the
                   item is counted as, which is another matter,
                   is answered by
                   :func:`backlogops.use_story_points`.
@@ -8387,7 +8407,20 @@ Check that every field holds a value of its declared type.
 def _check_key_constraints(stderr_file: TextIO) -> None
 ```
 
-Check the key, release and dependency keys for valid syntax.
+Check the key, title, release, team and dependency keys.
+
+<a id="backlogops.backlog.BacklogItem._check_story_points"></a>
+
+#### \_check\_story\_points
+
+```python
+def _check_story_points(stderr_file: TextIO) -> None
+```
+
+Check that the story points, when given, are an amount of work.
+
+NaN and an infinity are no amount of work, and neither is a
+negative number.
 
 <a id="backlogops.backlog.BacklogItem._check_remaining_time"></a>
 
@@ -8421,10 +8454,12 @@ Check the internal consistency of the backlog item.
 
 The documented constraints are checked on all member variables.
 Field types are verified, the key, release and dependency keys
-are checked for valid syntax, the remaining time is checked not
-to be negative, and the extra fields are checked not to shadow a
-named field. References between items are not
-checked here; that is done by :func:`check_backlog_consistency`.
+are checked for valid syntax, the title and the team are checked
+not to be empty, the story points are checked to be finite and not
+negative, the remaining time is checked not to be negative, and the
+extra fields are checked not to shadow a named field. References
+between items are not checked here; that is done by
+:func:`check_backlog_consistency`.
 
 **Arguments**:
 
@@ -9694,36 +9729,56 @@ Raise ``ValueError`` when the buffer is negative.
 A buffer is a slack added to a date, so a negative buffer would mean
 negative slack and is rejected.
 
-<a id="backlogops.release_backlog_updates._latest_per_release"></a>
+<a id="backlogops.release_backlog_updates._open_per_release"></a>
 
-#### \_latest\_per\_release
+#### \_open\_per\_release
 
 ```python
-def _latest_per_release(backlog: Backlog) -> dict[str, date]
+def _open_per_release(backlog: Backlog) -> dict[str, list[BacklogItem]]
 ```
 
-Return the latest estimated ready date assigned to each release.
+Return the items that still need work, grouped by their release.
 
-A backlog item adds to the result only when it names a release and
-carries an estimated ready date. A release named by no such item is
-absent from the result.
+A done or rejected item, and an item that names no release, is left
+out, so a release named by no other item is absent from the result.
+
+<a id="backlogops.release_backlog_updates._release_estimate"></a>
+
+#### \_release\_estimate
+
+```python
+def _release_estimate(name: str, items: list[BacklogItem],
+                      stderr_file: TextIO) -> Optional[date]
+```
+
+Return the estimated date of a release from its open items.
+
+The date is the latest estimated ready date of the items. A release
+with an item that has no estimated ready date is never ready, so it
+gets no date, and the items that leave it undated are reported.
 
 <a id="backlogops.release_backlog_updates.estimate_release_dates"></a>
 
 #### estimate\_release\_dates
 
 ```python
-def estimate_release_dates(releases: Releases,
-                           backlog: Backlog) -> ReleasesAndDateChanges
+def estimate_release_dates(
+        releases: Releases,
+        backlog: Backlog,
+        stderr_file: TextIO = sys.stderr) -> ReleasesAndDateChanges
 ```
 
 Find estimated release dates from backlog item estimates.
 
 For each release, the estimated date is set to the latest estimated
-ready date of the backlog items assigned to the release. A release
-with no assigned item that carries an estimated ready date gets no
-estimated date (``None``). A change is recorded only for a release
-whose estimated date actually changes.
+ready date of the backlog items assigned to the release that still
+need work, that is the items that are neither done nor rejected. A
+release with no such item gets no estimated date (``None``). A
+release with such an item that has no estimated ready date, which an
+estimate leaves for an item it cannot date, gets no estimated date
+either, since it is never ready, and that is reported naming the
+release and the items. A change is recorded only for a release whose
+estimated date actually changes.
 
 **Arguments**:
 
@@ -9731,6 +9786,8 @@ whose estimated date actually changes.
   The argument is not modified.
 - `backlog` - The already estimated backlog to find the estimated dates
   from. The argument is not modified.
+- `stderr_file` - The file to report a release that gets no date for
+  an undated item to.
   
 
 **Returns**:
@@ -12254,7 +12311,9 @@ Assign teams to backlog items and date the team's own work.
 The estimator keeps, for each team, a cursor with the day and the
 work done that day. It dates the work a team itself does on an item;
 lifting a parent's date to its children is done afterwards by
-:class:`_ParentRollup`.
+:class:`_ParentRollup`. Where a team is next free is kept by team name
+and cursor, so a team that is never free is searched once while its
+cursor stays put, not once for every item.
 
 <a id="backlogops.ready_date_schedule._Estimator.create"></a>
 
@@ -12278,6 +12337,30 @@ def _warn(item: BacklogItem, reason: str) -> None
 
 Report that an item cannot be dated and why.
 
+<a id="backlogops.ready_date_schedule._Estimator._spare_days"></a>
+
+#### \_spare\_days
+
+```python
+def _spare_days(team: Team,
+                cursor: _Cursor) -> Iterator[tuple[date, float, float]]
+```
+
+Yield each day from a cursor that the team has work to spare.
+
+Each day comes with the work already done on it and the work to
+spare, and only days within the horizon are yielded.
+
+<a id="backlogops.ready_date_schedule._Estimator._free_from"></a>
+
+#### \_free\_from
+
+```python
+def _free_from(team: Team) -> Optional[_Cursor]
+```
+
+Return where the team can next do work, or None for never.
+
 <a id="backlogops.ready_date_schedule._Estimator._earliest_team"></a>
 
 #### \_earliest\_team
@@ -12286,7 +12369,11 @@ Report that an item cannot be dated and why.
 def _earliest_team() -> Optional[Team]
 ```
 
-Return the team that becomes free earliest, or None.
+Return the team that can do work earliest, or None.
+
+A team is free on the first day from its cursor that it has work
+to spare, so a team without capacity is never chosen. Among teams
+free at the same point the first one listed is chosen.
 
 <a id="backlogops.ready_date_schedule._Estimator._team_for"></a>
 
@@ -12329,8 +12416,8 @@ Return the date the team finishes the item's own work.
 
 Done and rejected items consume no team time and get no date.
 Other items are worked by their assigned team, or by the team
-that is free earliest, from where that team's cursor stands, for
-the work the work model gives the item. When the team has no
+that can do work earliest, from where that team's cursor stands,
+for the work the work model gives the item. When the team has no
 capacity for the item, or no team is available, the item gets no
 date and a warning is reported.
 
@@ -12349,7 +12436,10 @@ A parent cannot be ready before its latest child, even though the
 work on the parent itself may be scheduled earlier. The effective
 date of an item is therefore the latest of its own date and the
 effective dates of its children, found recursively. Done and
-rejected items keep no date and never delay their parent.
+rejected items keep no date and never delay their parent. An item
+that cannot be dated, or that has a child that is neither done nor
+rejected and has no effective date, has no effective date either,
+since it is never ready.
 
 <a id="backlogops.ready_date_schedule._ParentRollup.create"></a>
 
@@ -12363,6 +12453,16 @@ def create(backlog: Backlog, own: dict[str, Optional[date]],
 
 Create a rollup, grouping the item keys by their parent key.
 
+<a id="backlogops.ready_date_schedule._ParentRollup._open_children"></a>
+
+#### \_open\_children
+
+```python
+def _open_children(key: str) -> list[str]
+```
+
+Return the keys of the children neither done nor rejected.
+
 <a id="backlogops.ready_date_schedule._ParentRollup.effective"></a>
 
 #### effective
@@ -12372,6 +12472,36 @@ def effective(key: str) -> Optional[date]
 ```
 
 Return the effective ready date of one item key.
+
+A done or rejected item has no own date, so it gets none. In a
+parent cycle the item met again counts with its own date only.
+
+<a id="backlogops.ready_date_schedule._ParentRollup.undated_child"></a>
+
+#### undated\_child
+
+```python
+def undated_child(key: str) -> Optional[str]
+```
+
+Return the open child that alone leaves an item undated.
+
+**Returns**:
+
+  The key of the first child, neither done nor rejected, that
+  has no effective date, when it is what leaves an item that
+  has a date of its own without an effective date, else None.
+
+<a id="backlogops.ready_date_schedule._warn_undated"></a>
+
+#### \_warn\_undated
+
+```python
+def _warn_undated(backlog: Backlog, rollup: _ParentRollup,
+                  stderr_file: TextIO) -> None
+```
+
+Report each parent left undated by a child that has no date.
 
 <a id="backlogops.ready_date_schedule.schedule_ready_dates"></a>
 
@@ -12387,12 +12517,15 @@ Return the backlog with ready dates from scheduling its work.
 
 The backlog items are worked in their given order, from the start
 date. Each item is worked by its assigned team, or, when it names no
-team, by the team that becomes free earliest. Only one team works an
-item, and a team works one item at a time. When a team's capacity on
-a day covers more than one item, several items finish on the same
-day. A parent's date is lifted to be no earlier than its latest
-child's, and done and rejected items get no date. An item that
-cannot be dated gets no date and a warning.
+team, by the team that can do work earliest: the team with the first
+day, from where it stands, that it has work to spare, so a team
+without capacity takes no such item. Only one team works an item,
+and a team works one item at a time. When a team's capacity on a day
+covers more than one item, several items finish on the same day. A
+parent's date is lifted to be no earlier than its latest child's,
+and done and rejected items get no date. An item that cannot be
+dated gets no date and a warning, and so does a parent of an item
+that is not done or rejected and has no date.
 
 **Arguments**:
 
@@ -16219,6 +16352,20 @@ these values are lost. Each is collected in ``collected`` and warned
 about, naming a custom field by its display name as a skipped field is
 named. It is shared by the add-backlog and update-backlog paths.
 
+<a id="backlogops.jira_write._parent_refusal"></a>
+
+#### \_parent\_refusal
+
+```python
+def _parent_refusal(parent: Optional[str], acc: _Added) -> Optional[str]
+```
+
+Return why a sub-task is not created, when its parent was refused.
+
+The parent of a sub-task is created earlier in the same run, so a
+parent whose creation Jira refused does not exist, and a sub-task
+under it would only be refused for a parent Jira cannot find.
+
 <a id="backlogops.jira_write._add_item"></a>
 
 #### \_add\_item
@@ -16230,8 +16377,9 @@ def _add_item(ctx: _WriteContext, item: BacklogItem, existing: set[str],
 
 Create one not-yet-present item and record it in the accumulator.
 
-An already-present item is copied into ``already``. A refused create is
-recorded in ``failed``. A created item is copied with its Jira key,
+An already-present item is copied into ``already``. A refused create,
+and a sub-task whose parent's create was refused, is recorded in
+``failed``. A created item is copied with its Jira key,
 recorded in ``stored``, ``key_map`` and ``issues``, and its status is
 reconciled. Only a refused create fails the item: once Jira has
 created the issue the key is kept, and the fields its edit screen does
@@ -16312,12 +16460,14 @@ accepts and the remaining mapped fields are then set through an update.
 Sub-tasks are created last, after their parents exist, and each is
 created with its parent issue key. An item whose creation Jira refuses
 is collected in ``failed`` with a concise reason, and the other items
-are still added. Once every issue exists, each stored copy's parent
-and dependency keys are remapped to the assigned Jira keys, and each
-created issue is transitioned to a Jira status matching the item's
-status; an issue that cannot be matched is collected in
-``status_mismatch``. A field value Jira refuses on a created issue is
-collected in ``failed_fields`` and does not cost the item its issue,
+are still added, except a sub-task of such an item, which is collected
+in ``failed`` too, as its parent does not exist. Once every issue
+exists, each stored copy's parent and dependency keys are remapped to
+the assigned Jira keys, and each created issue is transitioned to a
+Jira status matching the item's status; an issue that cannot be
+matched is collected in ``status_mismatch``. A field value Jira
+refuses on a created issue is collected in ``failed_fields`` and does
+not cost the item its issue,
 and a release that is not a version of the project is warned about
 before anything is created. Finally the parent link of each
 non-sub-task and the mapped dependency links are written to Jira using
@@ -19026,7 +19176,20 @@ Order events delaying each dependent event as long as possible.
 
 A stable topological sort always emits the ready event with the
 smallest original position. This keeps the independent events early
-and pushes a dependent event as late as its prerequisites allow.
+and pushes a dependent event as late as its prerequisites allow. A
+prerequisite event of an item that is not in the backlog is ignored,
+and the events a dependency cycle keeps from ever being ready follow
+in their original order, so that no item is lost.
+
+<a id="backlogops.order_by_dependencies._with_left_out"></a>
+
+#### \_with\_left\_out
+
+```python
+def _with_left_out(order: list[str], seed: Sequence[str]) -> list[str]
+```
+
+Append the seed events missing from the order, in seed order.
 
 <a id="backlogops.order_by_dependencies._topo_item_order"></a>
 
@@ -19141,7 +19304,9 @@ items that depend on the key are moved as late as possible, keeping
 their relative order. The key is then placed among the remaining
 items: at the front when it has no prerequisite, at the back when it
 has no dependent, and in the middle otherwise. This places as many
-other items as possible between the key and its dependencies.
+other items as possible between the key and its dependencies. An item
+that is both a prerequisite and a dependent of the key, which only a
+dependency cycle makes, is placed once, with the prerequisites.
 
 <a id="backlogops.order_by_dependencies._apply_space_around"></a>
 
@@ -19180,6 +19345,12 @@ position of an item is the order in which the team starts it, so only
 a dependency that constrains the start of an item moves that item;
 a finish-to-finish dependency, which only constrains completion, does
 not move an item by itself.
+
+A reference to a key that is not in the backlog is ignored. A
+dependency cycle cannot be honored, but every item is still returned
+exactly once, in an order that breaks the cycle. Calling
+:func:`backlogops.check_backlog_consistency` first finds such
+problems.
 
 **Arguments**:
 
@@ -20552,7 +20723,9 @@ level.
 A parent's estimated date is lifted to be no earlier than its latest
 child's, applied through the whole hierarchy, because a parent cannot
 be ready before its children even though work on the parent itself
-may be scheduled earlier. A finished child does not delay its parent.
+may be scheduled earlier. A finished child does not delay its parent,
+but a parent of a child that is not finished and gets no estimated
+date gets no estimated date either.
 
 Dependencies between items are not considered; the backlog is assumed
 to be ordered so that the teams can work the items in order. When an

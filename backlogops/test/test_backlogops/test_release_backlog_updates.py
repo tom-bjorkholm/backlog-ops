@@ -5,6 +5,7 @@
 # MIT License
 
 from datetime import date, timedelta
+from io import StringIO
 from typing import Optional
 import pytest
 from backlogops import (
@@ -51,6 +52,42 @@ def test_est_none() -> None:
     new_releases, changes = estimate_release_dates([old], backlog)
     assert new_releases[0].estimated_date is None
     assert _date_changes(changes) == [('R1', date(2025, 1, 1), None)]
+
+
+_JAN_10, _JAN_20 = date(2026, 1, 10), date(2026, 1, 20)
+"""Two estimated ready dates, the second one the later."""
+
+
+@pytest.mark.parametrize('backlog, expected, undated', [
+    ([_item('a', 'R1', _JAN_10), _item('b', 'R1', None)], None, "'b'"),
+    ([_item('a', 'R1', _JAN_10),
+      _item('b', 'R1', None, Status.IN_PROGRESS)], None, "'b'"),
+    ([_item('a', 'R1', None), _item('b', 'R1', _JAN_10),
+      _item('c', 'R1', None)], None, "'a', 'c'"),
+    ([_item('a', 'R1', _JAN_10), _item('b', 'R1', None, Status.DONE),
+      _item('c', 'R1', None, Status.REJECTED)], _JAN_10, None),
+    ([_item('a', 'R1', _JAN_10),
+      _item('b', 'R1', _JAN_20, Status.REJECTED)], _JAN_10, None),
+    ([_item('a', 'R1', _JAN_10), _item('b', 'R9', None),
+      _item('c', None, None)], _JAN_10, None),
+    ([_item('a', 'R1', _JAN_20, Status.DONE)], None, None)])
+def test_est_open_items(backlog: list[BacklogItem], expected: Optional[date],
+                        undated: Optional[str]) -> None:
+    """Test a release is dated from the items that still need work.
+
+    An open item without an estimated ready date leaves its release
+    undated, which is reported naming the release and every such item. A
+    done or rejected item never counts, whatever date it carries, and an
+    undated item of another release, or of none, does not matter.
+    """
+    err = StringIO()
+    new_releases, _ = estimate_release_dates([Release(name='R1')], backlog,
+                                             err)
+    assert new_releases[0].estimated_date == expected
+    message = ("Release 'R1' cannot be given an estimated date, as it "
+               'contains backlog items without an estimated ready date: '
+               f'{undated}\n')
+    assert err.getvalue() == ('' if undated is None else message)
 
 
 def test_est_no_change() -> None:

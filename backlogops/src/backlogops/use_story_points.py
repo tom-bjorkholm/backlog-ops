@@ -14,7 +14,7 @@ own, and an item nobody has estimated is what the configured
 # MIT License
 
 from typing import Optional
-from backlogops.backlog import Backlog, BacklogItem, Status
+from backlogops.backlog import Backlog, BacklogItem, FINISHED_STATUSES
 from backlogops.default_story_points import DefaultStoryPoints
 
 
@@ -65,7 +65,7 @@ def use_story_points(backlog: Backlog, backlog_item: BacklogItem,
     Returns:
         The story points to work the item with, which is never negative.
     """
-    if backlog_item.status in (Status.DONE, Status.REJECTED):
+    if backlog_item.status in FINISHED_STATUSES:
         return 0.0
     if backlog_item.story_points is not None:
         return backlog_item.story_points

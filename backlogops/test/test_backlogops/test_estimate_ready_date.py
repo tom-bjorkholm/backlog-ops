@@ -5,6 +5,7 @@
 # MIT License
 
 import io
+from dataclasses import replace
 from datetime import date
 from typing import Optional
 import pytest
@@ -224,10 +225,102 @@ def test_parent_rollup() -> None:
     assert dates['g'] == dates['c']
 
 
-def test_done_child_no_delay() -> None:
+@pytest.mark.parametrize('status', [Status.DONE, Status.REJECTED])
+def test_done_child_no_delay(status: Status) -> None:
     """A finished child does not delay its parent's date."""
-    backlog = [item('p', 1), item('c', 10, Status.DONE, parent='p')]
+    backlog = [item('p', 1), item('c', 10, status, parent='p')]
     assert run(backlog, one_team()) == {'p': MON, 'c': None}
+
+
+@pytest.mark.parametrize('backlog, expected', [
+    ([item('g', 1), item('p', 1, parent='g'),
+      item('c', 3, assigned='Ghost', parent='p')],
+     {'g': None, 'p': None, 'c': None}),
+    ([item('p', 1), item('a', 1, parent='p'),
+      item('b', 3, assigned='Ghost', parent='p')],
+     {'p': None, 'a': date(2026, 6, 16), 'b': None}),
+    ([item('p', 1, assigned='Ghost'), item('c', 3, parent='p')],
+     {'p': None, 'c': date(2026, 6, 17)}),
+    ([item('p', 1), item('d', 1, Status.DONE, parent='p'),
+      item('c', 3, Status.REJECTED, assigned='Ghost', parent='p')],
+     {'p': MON, 'd': None, 'c': None})])
+def test_undated_rollup(backlog: list[BacklogItem],
+                        expected: dict[str, Optional[date]]) -> None:
+    """An undated open item leaves its ancestors undated.
+
+    A parent is never ready before its children, so an open child that
+    cannot be dated, here for naming an unknown team, leaves every
+    ancestor without a date even when a sibling is dated. A parent that
+    cannot be dated itself is not dated from its child. A finished child
+    never counts, even when it names an unknown team.
+    """
+    assert run(backlog, one_team()) == expected
+
+
+def test_undated_parent_warns() -> None:
+    """A parent left undated by its child is reported, naming the child.
+
+    The grandparent is reported too, naming the parent, while the child
+    is reported for its own reason.
+    """
+    out = io.StringIO()
+    backlog = [item('g', 1), item('p', 1, parent='g'),
+               item('c', 3, assigned='Ghost', parent='p')]
+    estimate_ready_date(backlog, one_team(), MON, out,
+                        default_story_points=NO_GUESS)
+    lines = out.getvalue().splitlines()
+    assert lines == [
+        "Cannot estimate 'c': team 'Ghost' is not in the workforce",
+        "Cannot estimate 'g': its child 'p' has no estimated date",
+        "Cannot estimate 'p': its child 'c' has no estimated date"]
+
+
+def _late_team(start: date) -> Team:
+    """Build a team of Bo, who joins it on the given day."""
+    return team('Late', [Membership('Bo', start_date=start)])
+
+
+@pytest.mark.parametrize('first, expected', [
+    (team('Empty', []), {'a': date(2026, 6, 17), 'b': date(2026, 6, 22)}),
+    (_late_team(date(2026, 9, 1)),
+     {'a': date(2026, 6, 17), 'b': date(2026, 6, 22)}),
+    (_late_team(date(2026, 6, 16)),
+     {'a': date(2026, 6, 17), 'b': date(2026, 6, 18)})])
+def test_earliest_capacity(first: Team,
+                           expected: dict[str, Optional[date]]) -> None:
+    """An unassigned item goes to the team that can work earliest.
+
+    A team listed first that has no capacity, or gets it only when the
+    other team has long been free, takes no item. A team that gets
+    capacity before the other team is free again takes the next item.
+    """
+    force = workforce([first, team('T', [member('Ann')])],
+                      [person('Ann'), person('Bo')])
+    assert run([item('a', 3), item('b', 3)], force) == expected
+
+
+def test_capacity_ends() -> None:
+    """A team whose member leaves takes items only while it can work.
+
+    Both teams do ten story points a day, and a tie goes to the team
+    listed first. Ann leaves team T after Tuesday, so from then on every
+    unassigned item goes to team U.
+    """
+    leaving = Membership('Ann', end_date=date(2026, 6, 16))
+    t_team = Team(name='T', velocity=10.0, sum_fte_at_velocity=1.0,
+                  sprint_length=1, members=[leaving])
+    u_team = replace(t_team, name='U', members=[member('Bo')])
+    force = workforce([t_team, u_team], [person('Ann'), person('Bo')])
+    backlog = [item(key, 10) for key in 'abcde']
+    tue, wed = date(2026, 6, 16), date(2026, 6, 17)
+    assert run(backlog, force) == {'a': MON, 'b': MON, 'c': tue, 'd': tue,
+                                   'e': wed}
+
+
+def test_done_parent_open() -> None:
+    """A done parent gets no date, while its open child is dated."""
+    backlog = [item('p', 1, Status.DONE), item('c', 3, parent='p')]
+    assert run(backlog, one_team()) == {'p': None, 'c': date(2026, 6, 17)}
 
 
 def test_set_plan_copies() -> None:

@@ -425,6 +425,29 @@ def test_subtask_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not result.failed
 
 
+def test_subtask_of_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test a sub-task of a refused parent is failed, not created.
+
+    The parent's create is refused, so the parent does not exist in Jira,
+    and the sub-task is reported as failed for that reason without a
+    create call. A sub-task of a created parent is still created.
+    """
+    client = _WriteClient(issue_types={'Story': False, 'Epic': False,
+                                       'Sub-Task': True},
+                          fail_types={'Epic'})
+    connections = _connections(monkeypatch, client)
+    backlog = [_leveled('T', 0, 'E'), _leveled('E', 2), _leveled('P', 1),
+               _leveled('U', 0, 'P')]
+    result = add_backlog_to_jira(connections, 'w', backlog,
+                                 on_existing_key=OnExistingKey.SKIP,
+                                 stderr_file=NO)
+    assert [entry.item.key for entry in result.failed] == ['E', 'T']
+    assert result.failed[1].reason == "its parent 'E' was not created in Jira"
+    assert result.key_map == {'P': 'JIRA-1', 'U': 'JIRA-2'}
+    assert client.created[1]['parent'] == {'key': 'JIRA-1'}
+    assert len(client.created) == 2
+
+
 def test_subtask_no_parent(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test a sub-task without a parent is refused as Jira refuses it."""
     client = _WriteClient(issue_types={'Sub-Task': True})
