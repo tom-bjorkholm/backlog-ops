@@ -202,9 +202,8 @@ def test_default_config_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     """Test a command auto-discovers an old default config and warns once.
 
     With no ``-c`` the command falls back to the backlog-ops configuration
-    found via ``$BACKLOGOPS_CFG``, just like the GUI. The warning is shown
-    exactly once even though the configuration is consulted several times
-    while writing.
+    found via ``$BACKLOGOPS_CFG``, just like the GUI. The configuration
+    is resolved once per run, so the warning is shown exactly once.
     """
     teams = tmp_path / 'teams.cfg'
     _write_old_config(teams)

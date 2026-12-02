@@ -50,7 +50,7 @@ def _fake_update(result: UpdatedReleasesInJira
 
 
 def test_upd_action_absent() -> None:
-    """Test the update-releases action is absent without write presets."""
+    """Test the update-releases action is absent without Jira presets."""
     empty = make_app(BacklogOpsConfig())
     assert empty.jira.updater.releases_action() is None
     assert make_app(config()).jira.updater.releases_action() is not None
@@ -144,7 +144,7 @@ def _fake_bl_update(captured: dict[str, object], result: UpdatedBacklogInJira
 
 
 def test_bl_upd_action_absent() -> None:
-    """Test the update-backlog action is absent without write presets."""
+    """Test the update-backlog action is absent without Jira presets."""
     empty = make_app(BacklogOpsConfig())
     assert empty.jira.updater.backlog_action() is None
     assert make_app(config()).jira.updater.backlog_action() is not None

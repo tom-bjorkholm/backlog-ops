@@ -24,7 +24,7 @@ from backlogops import encrypt_token_to_file, encrypt_token_file
 from backlogops_cli._command_io import parsed_args
 
 
-DESCRIPTION = 'Encrypt a Jira API token file with a pass phrase.'
+DESCRIPTION = 'Encrypt a Jira API token file with a pass phrase'
 
 
 def _ok_to_overwrite(filename: Path) -> bool:

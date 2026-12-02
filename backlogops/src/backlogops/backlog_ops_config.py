@@ -357,8 +357,9 @@ class BacklogOpsConfig(Config):  # pylint: disable=too-many-instance-attributes
         """Return the library-wide status input map.
 
         Returns:
-            The extra status names mapped to Status members, as configured
-            at the top level. Empty when no extra names are configured.
+            The status names mapped to Status members, as configured at
+            the top level. A new configuration starts with
+            :data:`DEF_STATUS_INPUT_MAP`.
         """
         return self.status_input_map
 
@@ -375,7 +376,8 @@ class BacklogOpsConfig(Config):  # pylint: disable=too-many-instance-attributes
 
         Returns:
             The :class:`JiraIOConfig` holding the Jira connections, column
-            maps and from-Jira presets. Empty when none are configured.
+            maps, issue-type maps and presets. Empty when none are
+            configured.
         """
         return self.jira
 

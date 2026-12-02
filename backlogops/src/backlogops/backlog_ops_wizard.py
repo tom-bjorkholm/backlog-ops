@@ -14,8 +14,9 @@ interface, a Textual full-screen interface or a graphical user interface.
 The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members and full-time-equivalent
 exceptions of a team) are each asked as one list matrix, where the user
-sees every item and adds or deletes rows. Entering a start date fills an
-empty end date with the following day. The teams are asked the same way:
+sees every item and adds or deletes rows. In a matrix of periods,
+entering a start date fills an empty end date with the following day. The
+teams are asked the same way:
 first one matrix of every team name and its aliases, so the user sees
 which teams there are, then the members of each team, one team at a time
 with the team named in each question, and finally one matrix with a row
@@ -121,9 +122,9 @@ def available_teams_wizard(ui_bridge: WizardUiBridge, *,
             into this wizard from a later question in an enclosing wizard.
 
     Returns:
-        The workforce entered by the user. Field values are individually
-        valid, but whole-workforce consistency is only enforced when the
-        result is stored.
+        The workforce entered by the user. Each matrix checks its own
+        rows, but whole-workforce consistency, such as a person's total
+        full-time equivalent, is only enforced when the result is stored.
 
     Raises:
         EOFError: The input ended, or the user abandoned the wizard.
@@ -152,14 +153,16 @@ def backlog_ops_wizard(ui_bridge: WizardUiBridge, *,
     status-name map, and finally choose how the GUI renames columns,
     shows levels and whether it leaves out empty columns. Each input preset
     asks how it reads the backlog and releases file columns into the
-    internal fields, and each output preset asks how it renames those
-    columns, how levels are written and whether a column that is empty on
-    every row is left out; the column tables start pre-filled
-    with the internal field names so leaving them unchanged renames
-    nothing. The levels start filled in with the default levels; when the
-    user leaves them at the defaults they are stored as "use the defaults"
-    rather than written out. Finally the user may configure the Jira
-    integration: named connections, column maps and from-Jira read presets.
+    internal fields and its own extra status names, and each output preset
+    asks how it renames those columns, how levels are written and whether
+    a column that is empty on every row is left out; the column tables
+    start pre-filled with the internal field names so leaving them
+    unchanged renames nothing. The levels start filled in with the default
+    levels; when the user leaves them at the defaults they are stored as
+    "use the defaults" rather than written out. Finally the user may
+    configure the Jira integration: named connections, column maps,
+    level-to-issue-type maps and the presets used both to read from and to
+    write to Jira.
 
     Args:
         ui_bridge: Bridge between the wizard and the user interface.
@@ -203,7 +206,10 @@ def _collect_teams(nav: _Navigator, default: Optional[AvailableTeams], *,
 
 def _collect_config(nav: _Navigator,
                     default: Optional[BacklogOpsConfig]) -> BacklogOpsConfig:
-    """Ask remaining time, workforce, presets, levels, guess and display.
+    """Ask the whole configuration, remaining time first and Jira last.
+
+    The workforce, presets, levels, guess, status map and display are
+    asked in between.
 
     Remaining time is asked first, because a team is asked for a focus
     factor of its own only when remaining time is used.

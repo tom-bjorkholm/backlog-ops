@@ -208,8 +208,9 @@ class BacklogReleases:
                 sequence of strings.
             KeyError: If a space_around key is not found in the backlog.
             RuntimeError: If space_around names more keys than allowed:
-                more than five, or more than ten percent of a backlog of
-                fewer than fifty items.
+                more than five, or, for a backlog of fewer than fifty
+                items, more than ten percent of it (but at least one key
+                is allowed).
         """
         self.backlog = order_by_dependencies(self.backlog, later=later,
                                              mode=mode,
@@ -225,9 +226,10 @@ class BacklogReleases:
         """Estimate the ready date of the member backlog items.
 
         The member backlog is replaced by a backlog whose items carry the
-        estimated ready date. The teams start working on the start date,
-        which defaults to today when None is given. The behavior is the
-        one documented for :func:`backlogops.estimate_ready_date`.
+        estimated ready date, and the estimated release dates follow. The
+        teams start working on the start date, which defaults to today
+        when None is given. The behavior is the one documented for
+        :func:`backlogops.estimate_ready_date`.
 
         Args:
             available_teams: The available teams used to estimate the
@@ -239,6 +241,9 @@ class BacklogReleases:
                 estimated is worked with. None is deprecated and only
                 kept for backward compatibility, as documented for
                 :func:`backlogops.estimate_ready_date`.
+
+        Returns:
+            A record of how the estimated release dates were changed.
         """
         self.backlog = estimate_ready_date(
             self.backlog, available_teams, start_date, stderr_file,

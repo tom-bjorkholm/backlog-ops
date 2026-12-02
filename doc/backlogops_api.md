@@ -847,7 +847,8 @@ planned date; the other cells are left unformatted.
 Rank issues in Jira into the relative order of a key list.
 
 This is the low-level primitive under
-:func:`backlogops.jira_rank_move_keys.jira_rank_move_keys`. Given the keys
+:func:`backlogops.jira_rank_move_keys.jira_rank_move_keys` and
+:func:`backlogops.jira_rank_backlog.jira_rank_backlog`. Given the keys
 in the wanted relative order, it drives the Jira ranking so that those
 issues end up in that order relative to each other, using the Jira client's
 ``rank`` call. A ``rank`` call places one issue immediately before or after
@@ -1224,8 +1225,8 @@ def value_matches_type(value: object, data_type: object) -> bool
 Return True if a value matches a supported type hint.
 
 Supported hints are ``object``, optional and union types, enums, and
-the ``str``, ``int``, ``date``, ``timedelta``, ``list[...]`` and
-``dict[..., ...]`` forms used by backlog items.
+the ``str``, ``int``, ``float``, ``date``, ``timedelta``,
+``list[...]`` and ``dict[..., ...]`` forms used by backlog items.
 
 **Arguments**:
 
@@ -2453,8 +2454,9 @@ documented for :func:`backlogops.order_by_dependencies`.
   sequence of strings.
 - `KeyError` - If a space_around key is not found in the backlog.
 - `RuntimeError` - If space_around names more keys than allowed:
-  more than five, or more than ten percent of a backlog of
-  fewer than fifty items.
+  more than five, or, for a backlog of fewer than fifty
+  items, more than ten percent of it (but at least one key
+  is allowed).
 
 <a id="backlogops.backlog_releases.BacklogReleases.estimate_ready_date"></a>
 
@@ -2473,9 +2475,10 @@ def estimate_ready_date(
 Estimate the ready date of the member backlog items.
 
 The member backlog is replaced by a backlog whose items carry the
-estimated ready date. The teams start working on the start date,
-which defaults to today when None is given. The behavior is the
-one documented for :func:`backlogops.estimate_ready_date`.
+estimated ready date, and the estimated release dates follow. The
+teams start working on the start date, which defaults to today
+when None is given. The behavior is the one documented for
+:func:`backlogops.estimate_ready_date`.
 
 **Arguments**:
 
@@ -2488,6 +2491,11 @@ one documented for :func:`backlogops.estimate_ready_date`.
   estimated is worked with. None is deprecated and only
   kept for backward compatibility, as documented for
   :func:`backlogops.estimate_ready_date`.
+  
+
+**Returns**:
+
+  A record of how the estimated release dates were changed.
 
 <a id="backlogops.backlog_releases.BacklogReleases.estimate_rt_ready_date"></a>
 
@@ -3020,13 +3028,13 @@ caller passes the client, the column map and the status map it holds.
 class StatusMismatch(NamedTuple)
 ```
 
-A created issue whose Jira status could not be matched.
+A written issue whose Jira status could not be matched.
 
 Fields:
-    item: The stored copy of the item, carrying its new Jira key.
+    item: A copy of the item, carrying its Jira key.
     expected: The internal status the item carries.
-    actual: The Jira status name the created issue ended up in, or
-        None when the status could not be read.
+    actual: The Jira status name the issue is in, or None when the
+        status could not be read.
 
 <a id="backlogops.release_change_io"></a>
 
@@ -3308,8 +3316,9 @@ Return the library-wide status input map.
 
 **Returns**:
 
-  The extra status names mapped to Status members, as configured
-  at the top level. Empty when no extra names are configured.
+  The status names mapped to Status members, as configured at
+  the top level. A new configuration starts with
+  :data:`DEF_STATUS_INPUT_MAP`.
 
 <a id="backlogops.backlog_ops_config.BacklogOpsConfig.get_gui_level_display"></a>
 
@@ -3338,7 +3347,8 @@ Return the Jira input and output configuration.
 **Returns**:
 
   The :class:`JiraIOConfig` holding the Jira connections, column
-  maps and from-Jira presets. Empty when none are configured.
+  maps, issue-type maps and presets. Empty when none are
+  configured.
 
 <a id="backlogops.backlog_ops_config.write_backlog_ops_config"></a>
 
@@ -4005,8 +4015,9 @@ A named preset for reading from and writing to Jira.
 
 One preset drives both directions, so a command that reads and later
 writes uses a single preset name. It names the connection to use, the
-backlog and release column maps used for reading, the default project,
-and the default issue filter (Jira Query Language) used for reading.
+backlog column map used for reading, the release column map used for
+reading and writing releases, the default project, and the default
+issue filter (Jira Query Language) used for reading.
 It also names an optional backlog column map used for writing; when
 that is empty the reading backlog map is used for writing too. It may
 name an optional level-to-issue-type map used for writing; when that
@@ -4828,7 +4839,9 @@ Fields:
              whitespace, and must not contain tabs, newlines or
              control characters.
     team: The team responsible for the backlog item. Optional.
-          Must not be empty string. Must be a valid team name.
+          Must not be empty string. Should be the name or an alias
+          of a team (matched case-insensitively); an unknown team
+          leaves the item without an estimated ready date.
           If None the item can be done by any team. If not None,
           the item can only be done by the specified team.
     remaining_time: The remaining time to complete the backlog item,
@@ -6433,7 +6446,7 @@ field fetched, only when ``use_remaining_time`` is True.
 
 - `connections` - The pool of live Jira clients and the configuration
   holding the preset, connection and column maps.
-- `preset_name` - The name of the from-Jira preset to use.
+- `preset_name` - The name of the Jira preset to use.
 - `filter_override` - A Jira filter to use instead of the preset's.
 - `levels` - The levels used to resolve a string level, or None for the
   default levels.
@@ -6482,7 +6495,7 @@ pass it to :func:`read_backlog_from_jira` and
 
 - `config` - The backlog-ops configuration to take the Jira settings,
   levels and status map from.
-- `preset_name` - The name of the from-Jira preset to use.
+- `preset_name` - The name of the Jira preset to use.
 - `filter_override` - A Jira filter to use instead of the preset's.
 - `passphrase` - Called to obtain the pass phrase for an encrypted
   token; not called for a clear token.
@@ -7699,8 +7712,8 @@ def make_output_config(tableio: TioJsonConfig,
 
 Return an output config from a TableIO config, maps and display.
 
-``omit_none_column`` says whether a column that is None on every row
-is left out of the written file.
+``omit_none_column`` says whether a column that is empty (None or an
+empty string) on every row is left out of the written file.
 
 <a id="backlogops.io_config.GuiDisplayConfig"></a>
 
@@ -8289,7 +8302,7 @@ half-written file. The file is written with owner-only permissions.
 - `filename` - The name of the file to write the encrypted blob to.
 - `ok_to_overwrite` - A callback that is called with the filename if it
   already exists. If it returns True, the file will be overwritten;
-  if it returns False, a FileAlreadyExistsError will be raised.
+  if it returns False, a FileExistsError is raised.
   
 
 **Raises**:
@@ -8327,7 +8340,7 @@ or the new version, and never a half-written file.
 - `passphrase` - The pass phrase to derive the encryption key from.
 - `ok_to_overwrite` - A callback that is called with the filename if it
   already exists. If it returns True, the file will be overwritten;
-  if it returns False, a FileAlreadyExistsError will be raised.
+  if it returns False, a FileExistsError is raised.
   
 
 **Raises**:
@@ -8628,13 +8641,15 @@ which Jira requires at create time; the parent key is the one Jira
 assigned to a parent created in this run, or the item's parent key when
 the parent already exists in Jira. An item whose creation Jira still
 refuses is collected in the result's ``failed`` list with a concise
-reason, and the remaining items are still added. The payload for each new
-issue is built by inverting the preset's write backlog column map: a plain
-field such as the summary is set directly, a nested field such as the issue
-type is wrapped by its path steps, a list field such as the fix versions is
-wrapped as named objects, and a custom field is set by its resolved field
-id. A field the item has no value for is not written at all, so an item
-nobody has estimated yet is created with its story points left unset. A
+reason, and the remaining items are still added. A sub-task whose parent
+was refused is collected there too, as its parent does not exist. The
+payload for each new issue is built by inverting the preset's write backlog
+column map: a plain field such as the summary is set directly, a nested
+field such as the issue type is wrapped by its path steps, a list field
+such as the fix versions is wrapped as named objects, and a custom field is
+set by its resolved field id. A field the item has no value for is not
+written at all, so an item nobody has estimated yet is created with its
+story points left unset. A
 mapped remaining time is written only while remaining time estimates are
 used, as Jira's time tracking remaining estimate in whole minutes (see
 :mod:`backlogops.jira_write_time`), and read back to confirm Jira stored
@@ -8771,8 +8786,9 @@ Fields:
         keys remapped to the assigned Jira keys.
     already_present: Copies of the items whose key already existed in
         Jira and were therefore not added, with their original key.
-    failed: Items whose creation Jira refused, each with a concise
-        reason; the argument backlog is not changed by a failure.
+    failed: Items Jira refused to create, and sub-tasks of such
+        items, each with a concise reason; the argument backlog is
+        not changed by a failure.
     key_map: For each stored item, its original key mapped to the key
         Jira assigned.
     status_mismatch: The stored items whose created issue could not be
@@ -9415,7 +9431,8 @@ types; consistency across items is not checked here.
 
 - `KeyError` - A mandatory field is missing in a row.
 - `TypeError` - A field value has a type that cannot be converted.
-- `ValueError` - A table cannot be classified as backlog or releases.
+- `ValueError` - A table cannot be classified as backlog or releases,
+  or a level name matches no level name or alias.
 
 <a id="backlogops.backlog_releases_io.write_backlog_releases"></a>
 
@@ -9481,7 +9498,7 @@ field kinds, so a wizard only lists the fields and, when needed, a ``rule``.
 
 A ``rule`` is called with the current :class:`FormResult` after every change.
 It returns a message for a cross-field problem, such as two pass phrases that
-differ or an end date before its start date, and the keys of the fields that
+differ, and the keys of the fields that
 the answers so far make irrelevant. :func:`run_form` shows the fields,
 disables the irrelevant ones, blocks an invalid form and returns the typed
 answers as a :class:`FormResult`.
@@ -9919,8 +9936,9 @@ interface, a Textual full-screen interface or a graphical user interface.
 The repeated parts of the workforce (the company periods, the persons and
 their work-hour exceptions, and the members and full-time-equivalent
 exceptions of a team) are each asked as one list matrix, where the user
-sees every item and adds or deletes rows. Entering a start date fills an
-empty end date with the following day. The teams are asked the same way:
+sees every item and adds or deletes rows. In a matrix of periods,
+entering a start date fills an empty end date with the following day. The
+teams are asked the same way:
 first one matrix of every team name and its aliases, so the user sees
 which teams there are, then the members of each team, one team at a time
 with the team named in each question, and finally one matrix with a row
@@ -9960,9 +9978,9 @@ Interactively create an available workforce configuration.
 
 **Returns**:
 
-  The workforce entered by the user. Field values are individually
-  valid, but whole-workforce consistency is only enforced when the
-  result is stored.
+  The workforce entered by the user. Each matrix checks its own
+  rows, but whole-workforce consistency, such as a person's total
+  full-time equivalent, is only enforced when the result is stored.
   
 
 **Raises**:
@@ -9994,14 +10012,16 @@ unestimated backlog item is worked with, adjust the global
 status-name map, and finally choose how the GUI renames columns,
 shows levels and whether it leaves out empty columns. Each input preset
 asks how it reads the backlog and releases file columns into the
-internal fields, and each output preset asks how it renames those
-columns, how levels are written and whether a column that is empty on
-every row is left out; the column tables start pre-filled
-with the internal field names so leaving them unchanged renames
-nothing. The levels start filled in with the default levels; when the
-user leaves them at the defaults they are stored as "use the defaults"
-rather than written out. Finally the user may configure the Jira
-integration: named connections, column maps and from-Jira read presets.
+internal fields and its own extra status names, and each output preset
+asks how it renames those columns, how levels are written and whether
+a column that is empty on every row is left out; the column tables
+start pre-filled with the internal field names so leaving them
+unchanged renames nothing. The levels start filled in with the default
+levels; when the user leaves them at the defaults they are stored as
+"use the defaults" rather than written out. Finally the user may
+configure the Jira integration: named connections, column maps,
+level-to-issue-type maps and the presets used both to read from and to
+write to Jira.
 
 **Arguments**:
 
@@ -10158,8 +10178,8 @@ problems.
   sequence of strings.
 - `KeyError` - If a space_around key is not the key of a backlog item.
 - `RuntimeError` - If space_around names more keys than allowed: more
-  than five, or more than ten percent of a backlog of fewer
-  than fifty items.
+  than five, or, for a backlog of fewer than fifty items, more
+  than ten percent of it (but at least one key is allowed).
 
 <a id="backlogops.config_editing"></a>
 
@@ -10600,9 +10620,9 @@ in :mod:`backlogops.jira_write`, which imports these helpers.
 class FailedField(NamedTuple)
 ```
 
-A field of a created issue that Jira refused to set.
+A field of an issue in Jira that Jira refused to set.
 
-The issue itself exists in Jira and keeps the key it was assigned;
+The issue itself exists in Jira and keeps its key;
 only this field's value was not stored, typically because Jira does
 not accept the value, such as a fix version the project does not have.
 
@@ -11029,8 +11049,9 @@ The public :func:`preset_wizard` asks whether to build an input or an
 output preset and then the same questions the full configuration wizard
 asks for one preset of that direction: the TableIO endpoint format and
 options, how the backlog and releases file columns relate to the internal
-fields, and, for an output preset, how levels are written and whether a
-column that is empty on every row is left out. A stand-alone
+fields, for an input preset its extra status-name map, and, for an output
+preset, how levels are written and whether a column that is empty on
+every row is left out. A stand-alone
 preset has no name of its own; the file it is written to is the preset.
 
 The ``_build_input_presets`` and ``_build_output_presets`` collectors ask a
@@ -11055,9 +11076,11 @@ The wizard first asks whether to build an input or an output preset,
 then asks exactly the questions the full configuration wizard asks for
 one preset of that direction: the TableIO endpoint format and options,
 how the backlog and releases file columns relate to the internal
-fields, and, for an output preset, how levels are written. A
-stand-alone preset has no name of its own; the file it is written to is
-the preset, referred to by its file name where an input or output
+fields, for an input preset its extra status-name map, and, for an
+output preset, how levels are written and whether a column that is
+empty on every row is left out. A stand-alone preset has no name of
+its own; the file it is written to is the preset, referred to by its
+file name where an input or output
 configuration is taken.
 
 **Arguments**:

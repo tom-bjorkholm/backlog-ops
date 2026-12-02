@@ -10,7 +10,7 @@ field kinds, so a wizard only lists the fields and, when needed, a ``rule``.
 
 A ``rule`` is called with the current :class:`FormResult` after every change.
 It returns a message for a cross-field problem, such as two pass phrases that
-differ or an end date before its start date, and the keys of the fields that
+differ, and the keys of the fields that
 the answers so far make irrelevant. :func:`run_form` shows the fields,
 disables the irrelevant ones, blocks an invalid form and returns the typed
 answers as a :class:`FormResult`.
@@ -211,9 +211,9 @@ def _reseed_typed(ask: AskField, value: object) -> AskField:
 def _clamped_int(value: int, ask: AskIntField) -> int:
     """Return an integer clamped into the field's inclusive bounds.
 
-    A remembered count seeded above a now-smaller maximum, such as a
-    member count above the current number of persons, is offered at the
-    maximum instead of failing the field's range check.
+    A seed value outside the bounds, such as a remembered value above a
+    now-smaller maximum, is offered at the nearest bound instead of
+    failing the field's range check.
     """
     if ask.min_value is not None:
         value = max(value, ask.min_value)

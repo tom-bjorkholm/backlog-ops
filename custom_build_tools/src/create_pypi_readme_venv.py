@@ -134,7 +134,7 @@ B2 = [
     'not written is visible without reading the whole listing.',
     "Show the custom fields of Jira, the fields an issue's edit screen "
     'accepts, and the raw JSON Jira holds for a field of an issue, to '
-    'find the correct Jira field mapping.'
+    'find the correct Jira field mapping (library and CLI only).'
 ]
 P3 = 'The operating model that most of the functionality is designed for ' \
      'is that the teams work off a single backlog in the order of the ' \
@@ -151,8 +151,10 @@ P4 = 'Each backlog item has the following fields that are used by the ' \
 B4 = {'key': 'The key of the backlog item. Required. Must be unique. '
       'Must not be empty, must not contain whitespace and must '
       'not contain any of the characters , . ; : ( ) [ ] { }.',
-      'level': 'The level of the backlog item. Required. Must be an integer.',
-      'title': 'The title of the backlog item. Required.',
+      'level': 'The level of the backlog item. Required. Must be an '
+      'integer. In an input file it may also be given as a level name.',
+      'title': 'The title of the backlog item. Required. Must not be '
+      'empty.',
       'story_points': 'The story points of the backlog item. Optional. '
       'An item with no story points is one that nobody has estimated yet, '
       'and what such an item is worked with when a completion date is '

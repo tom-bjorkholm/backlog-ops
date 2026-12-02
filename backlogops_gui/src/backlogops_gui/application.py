@@ -798,7 +798,7 @@ def _build_parser() -> argparse.ArgumentParser:
     """Build the command line parser for the GUI launcher."""
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument('-c', '--config', dest='config',
-                        help='Teams configuration file to start with. '
+                        help='Backlog-ops configuration file to start with. '
                         'Without -c the file is found from $BACKLOGOPS_CFG, '
                         'else backlogops.cfg in $BACKLOGOPS_DIR, else '
                         '$HOME/.backlogops.cfg.')

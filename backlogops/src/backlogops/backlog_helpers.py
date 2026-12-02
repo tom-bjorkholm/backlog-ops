@@ -185,8 +185,8 @@ def value_matches_type(value: object, data_type: object) -> bool:
     """Return True if a value matches a supported type hint.
 
     Supported hints are ``object``, optional and union types, enums, and
-    the ``str``, ``int``, ``date``, ``timedelta``, ``list[...]`` and
-    ``dict[..., ...]`` forms used by backlog items.
+    the ``str``, ``int``, ``float``, ``date``, ``timedelta``,
+    ``list[...]`` and ``dict[..., ...]`` forms used by backlog items.
 
     Args:
         value: The runtime value to check.

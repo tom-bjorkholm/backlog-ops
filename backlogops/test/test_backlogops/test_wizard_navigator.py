@@ -167,15 +167,15 @@ def test_default_team() -> None:
     """Test a default team pre-fills its rows and alias, kept when blank.
 
     There are no persons, so the team's members are not asked: blank
-    answers keep the teams matrix, the aliases matrix and the velocity
-    matrix row.
+    answers keep the teams matrix row, with its name and alias, and the
+    velocity matrix row.
     """
     company = CompanyWorkHours(work_hours=DEFAULT_WORK_WEEK, exceptions=[])
     team = Team(name='Phoenix', velocity=30.0, sum_fte_at_velocity=2.0,
                 sprint_length=15, aliases=['pnx'], members=[])
     default = AvailableTeams(persons={}, teams=[team],
                              company_work_hours=company)
-    teams = available_teams_wizard(_bridge(SCHED + [''] * 9), default=default)
+    teams = available_teams_wizard(_bridge(SCHED + [''] * 8), default=default)
     built = teams.teams[0]
     assert built.name == 'Phoenix'
     assert built.velocity == 30.0

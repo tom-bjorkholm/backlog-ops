@@ -409,11 +409,11 @@ def extract_keys(parent: tk.Misc, data: BacklogReleases, sink: TextIO,
 def apply_add_result(data: BacklogReleases, result: AddedToJira,
                      refresh: Callable[[], None],
                      show_report: Callable[[str], None]) -> None:
-    """Rekey the shown backlog, refresh the view and show the two lists.
+    """Rekey the shown backlog, refresh the view and show the add outcome.
 
     The added items take their new Jira keys (order preserved), the view
-    is rebuilt, and the added and already-present lists are shown to the
-    user through ``show_report``.
+    is rebuilt, and the listing of what was added, already present or
+    refused by Jira is shown to the user through ``show_report``.
     """
     apply_jira_keys(data.backlog, result.key_map)
     refresh()

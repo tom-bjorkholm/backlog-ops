@@ -28,13 +28,13 @@ from backlogops.jira_read import _coerce, _resolve
 
 
 class StatusMismatch(NamedTuple):
-    """A created issue whose Jira status could not be matched.
+    """A written issue whose Jira status could not be matched.
 
     Fields:
-        item: The stored copy of the item, carrying its new Jira key.
+        item: A copy of the item, carrying its Jira key.
         expected: The internal status the item carries.
-        actual: The Jira status name the created issue ended up in, or
-            None when the status could not be read.
+        actual: The Jira status name the issue is in, or None when the
+            status could not be read.
     """
 
     item: BacklogItem

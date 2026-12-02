@@ -268,7 +268,7 @@ to write.
 
 ```json
 "input_configs": {
-    "from-excel": {
+    "fromExcel": {
         "tableio": {"format_name": "Excel"},
         "backlog_to_internal": {"Issue key": "key", "Summary": "title",
                                 "Points": "story_points"},
@@ -277,7 +277,7 @@ to write.
     }
 },
 "output_configs": {
-    "customer-report": {
+    "customerReport": {
         "tableio": {"format_name": "Excel"},
         "level_display": "BOTH",
         "omit_none_column": false,
@@ -292,7 +292,9 @@ to write.
 `level_display` controls how the level is written: `NUMERIC` (number only),
 `NAME` (name only), or `BOTH` (number and name in separate columns). You use
 these preset names on the command line, for example
-`-I from-excel` when reading or `-O customer-report` when writing.
+`-I fromExcel` when reading or `-O customerReport` when writing. A preset
+name may hold only letters and digits; any other `-I` or `-O` value is taken
+as the path of a stand-alone preset file.
 
 `omit_none_column` says whether a column that has no value on any row is
 left out. It is `false` by default for an output preset, so that a
@@ -308,7 +310,7 @@ a one-cell table cannot be written.
 
 ## Jira configuration
 
-The `jira` section is the largest, because talking to Jira needs three
+The `jira` section is the largest, because talking to Jira needs four
 things kept separately so they can be mixed and matched:
 
 - **connections** — one per Jira server, with its URL, your login e-mail and
@@ -317,10 +319,17 @@ things kept separately so they can be mixed and matched:
   mapping an internal field to the path(s) that reach its value on a Jira
   issue or version. Backlog maps and release maps are kept apart so they can
   never be confused;
+- **issue-type maps** — `issue_type_maps`, each mapping a level number to
+  the Jira issue type to create for it when writing (such as
+  `{"0": "Deluppgift"}`); a level without an entry is written as its level
+  name. Reading always resolves an issue type through the level names and
+  aliases;
 - **presets** — a named tie-together of one connection, one backlog map and
   one release map, plus a default project and a default filter. **One preset
   drives both reading and writing**, so you use the same preset name in both
-  directions.
+  directions. A preset may also name a separate backlog column map for
+  writing (`backlog_write_map_name`; empty means the reading map is used)
+  and an issue-type map (`issue_type_map_name`; empty means level names).
 
 ```json
 "jira": {
@@ -333,15 +342,15 @@ things kept separately so they can be mixed and matched:
             "token_file_path": ".backlogops_jira_token"
         }
     },
-    "backlog_column_maps": {"default-backlog": { "...": "see below" }},
-    "release_column_maps": {"default-release": {
+    "backlog_column_maps": {"defaultBacklog": { "...": "see below" }},
+    "release_column_maps": {"defaultRelease": {
         "name": ["ATTRIBUTE", "name"],
         "planned_date": ["ATTRIBUTE", "releaseDate"]}},
     "presets": {
         "scrum": {
             "connection_name": "cloud",
-            "backlog_column_map_name": "default-backlog",
-            "release_column_map_name": "default-release",
+            "backlog_column_map_name": "defaultBacklog",
+            "release_column_map_name": "defaultRelease",
             "backlog_write_map_name": "",
             "issue_type_map_name": "",
             "def_project": "SCRUM",
@@ -436,7 +445,7 @@ with a *kind* and then the steps to follow. The kinds are:
 | --- | --- |
 | `ATTRIBUTE` | A plain attribute of the issue/version object (e.g. `key`, `name`). |
 | `FIELD` | A field inside the issue's `fields` (e.g. `summary`, `status.name`). |
-| `CUSTOM_FIELD` | A custom field, looked up **by display name** (e.g. `Story point estimate`). |
+| `CUSTOM_FIELD` | A custom field, by display name (e.g. `Story point estimate`) or by id (e.g. `customfield_10016`). |
 | `FILTERED_FIELD` | A list field filtered by a sub-value (e.g. issue links of type `Blocks`). |
 
 When more than one path is listed for a field, every path is read. A path
@@ -449,7 +458,7 @@ This is why the default `parent_key` maps to both the modern `parent` object
 looks like this:
 
 ```json
-"default-backlog": {
+"defaultBacklog": {
     "key":            ["ATTRIBUTE", "key"],
     "level":          ["FIELD", "issuetype", "name"],
     "title":          ["FIELD", "summary"],
@@ -470,7 +479,8 @@ looks like this:
 
 Note that `level` maps to the Jira **issue type name** (`Story`, `Epic`, …),
 which is resolved to a level number through your `levels`. So your level
-names/aliases should match your Jira issue type names.
+names/aliases should match your Jira issue type names. When writing, an
+issue-type map can name a different Jira issue type for a level.
 
 The `remaining_time` field maps to the Jira *Remaining Estimate*, in the raw
 seconds Jira stores. The default offers two paths to the same value, through
@@ -536,8 +546,8 @@ Use it three ways:
 
 - **To pick the right name.** Find the row whose display name is the field
   you want (say `Story point estimate` → `customfield_10016`) and use that
-  display name in a `CUSTOM_FIELD` path. The reader matches custom fields by
-  display name, so you write the name, not the id.
+  display name, or the id itself, in a `CUSTOM_FIELD` path. A display name
+  reads better; an id still works if the field is renamed in Jira.
 - **To explain why a write is refused.** If updating a field silently does
   nothing, run with `--issue`: a field that is missing from that issue type's
   edit screen simply cannot be set through the Jira edit endpoint, no matter
@@ -556,15 +566,16 @@ and, for `--field`,
 ## Creating and maintaining configuration
 
 You rarely write these files by hand. Four tools build and maintain them: two
-wizards that ask one question at a time, an editor that shows the whole
-configuration at once, and a migration for an older file.
+wizards that walk you through the questions in order, an editor that shows
+the whole configuration at once, and a migration for an older file.
 
 ### The configuration wizard
 
 Builds a complete backlog-ops file interactively: whether remaining time
 estimates are also used, the workforce, the company calendar, named presets, levels,
 the guess for unestimated items, the status map, how the GUI shows the data,
-and the Jira connections, column maps and presets. Related questions are
+and the Jira connections, column maps, issue-type maps and presets.
+Related questions are
 grouped onto single forms — the company's weekly work hours, and each Jira
 connection and preset — so in the GUI or textual interface you see them
 together and can fill them in any order before moving on. Dates are entered through a calendar
@@ -593,6 +604,10 @@ many there are:
   members of the team in one matrix with a column naming the member;
 - the backlog item levels, the guesses by level for unestimated items and the
   status maps (where a choice offers the internal statuses).
+
+The named input and output presets, and the Jira connections, column maps,
+issue-type maps and presets, are still asked one item at a time, after a
+question asking how many there are.
 
 Rows are only added or deleted at the end of a matrix. To remove an item in
 the middle, type the items after it over it and delete the last row; in a
@@ -648,9 +663,11 @@ column map, starts its instruction by naming its table — backlog or
 releases — since the two are otherwise alike; of the renaming and reading
 tables, only the backlog ones take added rows for extra fields.
 
-- **CLI:** `python3 -m backlogops_cli.config_wizard` — add `-i old.cfg` to
-  start from an existing file (see [Starting from an existing
-  file](#starting-from-an-existing-file)).
+- **CLI:** `python3 -m backlogops_cli.config_wizard -o my.cfg` — `-o`, the
+  file to write, is required; add `-i old.cfg` to start from an existing
+  file (see [Starting from an existing
+  file](#starting-from-an-existing-file)), and `--no-textual` to use the
+  plain console questions instead of the full-screen Textual interface.
 - **GUI:** *Configuration → Run configuration wizard…* The GUI first asks
   whether to start the wizard empty or base it on an existing configuration
   file you pick (see [Starting from an existing
@@ -675,9 +692,10 @@ and level display and whether to leave out an empty column for an output
 preset). Use its file name wherever an input
 (`-I`) or output (`-O`) format is expected.
 
-- **CLI:** `python3 -m backlogops_cli.preset_wizard` — add `-i old.cfg` to
-  start from an existing preset; the wizard detects on its own whether that
-  file is an input or an output preset (see [Starting from an existing
+- **CLI:** `python3 -m backlogops_cli.preset_wizard -o my_preset.cfg` —
+  `-o` is required; add `-i old.cfg` to start from an existing preset; the
+  wizard detects on its own whether that file is an input or an output
+  preset (see [Starting from an existing
   file](#starting-from-an-existing-file)).
 - **GUI:** *Configuration → Create IO preset file…* The GUI first asks
   whether to start the wizard empty or base it on an existing preset file

@@ -2,7 +2,8 @@
 """Rank issues in Jira into the relative order of a key list.
 
 This is the low-level primitive under
-:func:`backlogops.jira_rank_move_keys.jira_rank_move_keys`. Given the keys
+:func:`backlogops.jira_rank_move_keys.jira_rank_move_keys` and
+:func:`backlogops.jira_rank_backlog.jira_rank_backlog`. Given the keys
 in the wanted relative order, it drives the Jira ranking so that those
 issues end up in that order relative to each other, using the Jira client's
 ``rank`` call. A ``rank`` call places one issue immediately before or after

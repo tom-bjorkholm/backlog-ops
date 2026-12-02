@@ -49,7 +49,7 @@ def test_convert_round_trip(tmp_path: Path) -> None:
 
 
 def test_output_preset(tmp_path: Path) -> None:
-    """Test an output preset from the teams file renames written columns."""
+    """Test an output preset from the -c config renames written columns."""
     teams_file = tmp_path / 'teams.cfg'
     write_preset_config(teams_file)
     source = tmp_path / 'in.ods'

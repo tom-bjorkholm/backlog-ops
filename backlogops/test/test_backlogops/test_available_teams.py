@@ -150,7 +150,7 @@ def test_fte_on_exception() -> None:
 
 
 def test_candidate_days_open() -> None:
-    """Test fully open memberships fall back to a single day."""
+    """Test fully open memberships give only the first day, date.min."""
     assert candidate_days([Membership(person_name='Ada')]) == {date.min}
 
 

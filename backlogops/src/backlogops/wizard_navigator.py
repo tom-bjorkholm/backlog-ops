@@ -9,7 +9,7 @@ by that position and offered again as the default when the question is
 re-asked, whether the user went back to it or forward into it once more.
 
 The field-reading and parsing helpers the navigator calls live in
-:mod:`backlogops.wizard_helpers`, except the guess-by-level table readers,
+:mod:`backlogops.wizard_helpers`, except the guess-by-level matrix readers,
 which live in :mod:`backlogops.estimate_wizard` and are handed to
 :meth:`_Navigator.ask_guess`; the one-screen form toolkit lives in
 :mod:`backlogops.wizard_forms`, and the list matrix toolkit in
@@ -205,9 +205,10 @@ class _Navigator:
         """Collect ``count`` items in a dedicated level, forgetting surplus.
 
         The items live in their own nesting level, so the count that drives
-        them may be asked anywhere, such as on a shared form. Item ``k`` is
-        built by ``build`` from ``seeds[k]`` when it exists and from None
-        otherwise, so raising a count reuses the earlier items as seeds
+        them may come from anywhere, such as the number of rows of a list
+        matrix. Item ``k`` is built by ``build`` from ``seeds[k]`` when it
+        exists and from None otherwise, so raising a count reuses the
+        earlier items as seeds
         while extra items start blank. A cancel-level within an item
         re-asks that item, and a lowered count forgets the items past it so
         a later raise does not resurrect them.
@@ -296,7 +297,7 @@ class _Navigator:
         return result
 
     def ask_levels(self, *, seed: Optional[list[Level]] = None) -> list[Level]:
-        """Ask the backlog item levels as one variable-row table."""
+        """Ask the backlog item levels as one list matrix, a level per row."""
         def ask(sd: object, _bw: bool) -> object:
             pre = sd if isinstance(sd, list) else None
             return _read_levels(self._ui, pre)
@@ -352,7 +353,7 @@ class _Navigator:
                        default_map: Optional[dict[str, Status]] = None, *,
                        seed: Optional[dict[str, Status]] = None
                        ) -> dict[str, Status]:
-        """Ask the input status-name map as one variable-row table."""
+        """Ask the input status-name map as one list matrix."""
         def ask(sd: object, _bw: bool) -> object:
             pre = sd if isinstance(sd, dict) else None
             return _read_status_map(self._ui, question, default_map, pre)

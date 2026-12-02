@@ -186,7 +186,8 @@ def read_backlog_releases(data_file: PathOrStr, config: InputFormatConfig,
     Raises:
         KeyError: A mandatory field is missing in a row.
         TypeError: A field value has a type that cannot be converted.
-        ValueError: A table cannot be classified as backlog or releases.
+        ValueError: A table cannot be classified as backlog or releases,
+            or a level name matches no level name or alias.
     """
     backlog_rows, release_rows = _collect_tables(config, data_file,
                                                  stderr_file)

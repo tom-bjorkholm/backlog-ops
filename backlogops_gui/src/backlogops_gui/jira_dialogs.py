@@ -2,16 +2,18 @@
 """Modal dialogs collecting the options for the Jira operations.
 
 Reading from Jira picks a Jira preset and an editable issue filter. Adding
-to Jira picks a write preset, whether to skip items whose key already
-exists, and optionally a rank anchor. Adding releases picks a write preset
-and whether to skip releases whose name already exists. Updating releases
+to Jira picks a preset, whether to skip items whose key already exists,
+and optionally a rank anchor. Adding releases picks a preset and whether
+to skip releases whose name already exists. Updating releases
 picks a preset, what to do with a missing release name, and which releases
 to update.
 Updating the backlog picks a preset, what to do with a missing item key,
 which columns to update, how parent and dependency links are reconciled,
 and optionally a rank anchor. Ranking items picks a preset, filter, keys,
-an anchor and whether to honour relations. A separate dialog collects the
-masked pass phrase for an encrypted Jira API token.
+an anchor and whether to honour relations. Renaming releases picks a
+preset and a new name per release. Ordering releases picks a preset and
+an order source: release date, window order or typed names. A separate
+dialog collects the masked pass phrase for an encrypted Jira API token.
 """
 
 # Copyright (c) 2026, Tom Björkholm
@@ -31,7 +33,7 @@ MISSING_MODE_TEXT = {
     OnMissingKey.RAISE: 'Stop with an error',
     OnMissingKey.IGNORE: 'Ignore it',
     OnMissingKey.ADD: 'Add it to Jira'}
-"""Label shown for each missing-name mode in the release-update dialog."""
+"""Label for each missing-name or missing-key mode of the update dialogs."""
 
 
 LINK_MODE_TEXT = {
@@ -83,7 +85,7 @@ class JiraReadOptions(JiraPresetOptions):
 
 @dataclass
 class JiraWriteOptions(JiraPresetOptions):
-    """The Jira write preset, existing-key choice and rank anchor to add."""
+    """The Jira preset, existing-key choice and rank anchor to add."""
 
     skip_existing: bool
     rank_anchor: Optional[JiraRankAnchor]
@@ -91,7 +93,7 @@ class JiraWriteOptions(JiraPresetOptions):
 
 @dataclass
 class JiraReleaseWriteOptions(JiraPresetOptions):
-    """The Jira write preset and existing-name choice for adding releases."""
+    """The Jira preset and existing-name choice for adding releases."""
 
     skip_existing: bool
 
@@ -201,7 +203,7 @@ def ask_jira_read_options(parent: tk.Misc, preset_filters: Mapping[str, str]
 
 # pylint: disable-next=too-few-public-methods
 class JiraWriteDialog(ModalDialog):
-    """Modal dialog collecting the Jira write preset and skip choice."""
+    """Modal dialog for the Jira preset, skip choice and rank anchor."""
 
     def __init__(self, parent: tk.Misc, presets: Sequence[str]) -> None:
         """Build, show and wait for the Jira write dialog."""
@@ -218,7 +220,7 @@ class JiraWriteDialog(ModalDialog):
 
     def _build(self, names: Sequence[str]) -> None:
         """Add the preset chooser, skip checkbox and rank controls."""
-        tk.Label(self._win, text='Jira write preset:'
+        tk.Label(self._win, text='Jira preset:'
                  ).pack(anchor='w', padx=12, pady=(10, 2))
         box = ttk.Combobox(self._win, textvariable=self._preset,
                            values=list(names), state='readonly', width=35)
@@ -236,8 +238,7 @@ class JiraWriteDialog(ModalDialog):
         """Store the preset, skip and rank choices, requiring a preset."""
         name = self._preset.get()
         if not name:
-            messagebox.showerror('No Jira preset',
-                                 'Select a Jira write preset.',
+            messagebox.showerror('No Jira preset', 'Select a Jira preset.',
                                  parent=self._win)
             return
         anchor = (JiraRankAnchor[self._anchor.get()] if self._rank.get()
@@ -248,7 +249,7 @@ class JiraWriteDialog(ModalDialog):
 
 def ask_jira_write_options(parent: tk.Misc, presets: Sequence[str]
                            ) -> Optional[JiraWriteOptions]:
-    """Ask which write preset and skip choice, or None when cancelled."""
+    """Ask the preset, skip choice and rank anchor; None if cancelled."""
     dialog = JiraWriteDialog(parent, presets)
     if dialog.cancelled:
         return None
@@ -257,7 +258,7 @@ def ask_jira_write_options(parent: tk.Misc, presets: Sequence[str]
 
 # pylint: disable-next=too-few-public-methods
 class JiraReleaseWriteDialog(ModalDialog):
-    """Modal dialog for the release write preset and skip choice."""
+    """Modal dialog for the release preset and skip choice."""
 
     def __init__(self, parent: tk.Misc, presets: Sequence[str]) -> None:
         """Build, show and wait for the add-releases dialog."""
@@ -270,8 +271,8 @@ class JiraReleaseWriteDialog(ModalDialog):
         self._show()
 
     def _build(self, names: Sequence[str]) -> None:
-        """Add the write preset chooser and the skip-existing checkbox."""
-        tk.Label(self._win, text='Jira write preset:'
+        """Add the preset chooser and the skip-existing checkbox."""
+        tk.Label(self._win, text='Jira preset:'
                  ).pack(anchor='w', padx=12, pady=(10, 2))
         box = ttk.Combobox(self._win, textvariable=self._preset,
                            values=list(names), state='readonly', width=35)
@@ -285,8 +286,7 @@ class JiraReleaseWriteDialog(ModalDialog):
         """Store the preset and skip choice, requiring a preset."""
         name = self._preset.get()
         if not name:
-            messagebox.showerror('No Jira preset',
-                                 'Select a Jira write preset.',
+            messagebox.showerror('No Jira preset', 'Select a Jira preset.',
                                  parent=self._win)
             return
         self.options = JiraReleaseWriteOptions(name, self._skip.get())
@@ -295,7 +295,7 @@ class JiraReleaseWriteDialog(ModalDialog):
 
 def ask_release_write(parent: tk.Misc, presets: Sequence[str]
                       ) -> Optional[JiraReleaseWriteOptions]:
-    """Ask which release write preset and skip choice, None if cancelled."""
+    """Ask which release preset and skip choice, None if cancelled."""
     dialog = JiraReleaseWriteDialog(parent, presets)
     if dialog.cancelled:
         return None
@@ -486,7 +486,7 @@ class JiraBacklogUpdateDialog(ModalDialog):
 def ask_backlog_update(parent: tk.Misc,
                        preset_fields: Mapping[str, Sequence[str]]
                        ) -> Optional[JiraBacklogUpdateOptions]:
-    """Ask the preset, mode, fields and link policy, None when cancelled."""
+    """Ask preset, mode, fields, links and rank; None when cancelled."""
     dialog = JiraBacklogUpdateDialog(parent, preset_fields)
     if dialog.cancelled:
         return None

@@ -14,9 +14,10 @@ The re-runnable :class:`_Navigator` that calls them lives in
 :data:`_BACKLOG_TABLE` and :data:`_RELEASE_TABLE` are shared by the
 configuration and the preset wizards.
 
-Individual field values are validated as they are entered. Cross-item rules
-that span a whole result are checked by the caller when the result is
-stored.
+Individual field values are validated as they are entered, and the rules
+spanning the rows of a matrix or table are checked before it is accepted.
+Rules that span a whole configuration are checked by the caller when the
+result is stored.
 """
 
 # Copyright (c) 2026, Tom Björkholm

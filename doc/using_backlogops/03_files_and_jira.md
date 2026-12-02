@@ -41,8 +41,8 @@ format and with different column names.
 python3 -m backlogops_cli.convert -i demo.xlsx -o demo.csv
 
 # Apply a named input preset when reading and an output preset when writing:
-python3 -m backlogops_cli.convert -i export.xlsx -I from-excel \
-    -o clean.ods -O customer-report
+python3 -m backlogops_cli.convert -i export.xlsx -I fromExcel \
+    -o clean.ods -O customerReport
 ```
 
 Common flags shared by all file commands:
@@ -66,8 +66,9 @@ uses the input side of your configuration; saving uses the output side.
 and
 [`write_backlog_releases`](../backlogops_api.md#backlogops.backlog_releases_io.write_backlog_releases).
 
-Reading always **validates** the data (chapter 7); a broken file is reported
-rather than silently loaded.
+Reading in the CLI and the GUI always **validates** the data (chapter 7); a
+broken file is reported rather than silently loaded. The library function
+only converts the file; call `check_consistency` yourself.
 
 ## Pull a backlog out of Jira
 
@@ -136,8 +137,10 @@ python3 -m backlogops_cli.add_to_jira -c my.cfg -p scrum -i demo.xlsx \
 By default it **stops** if an item's key already exists in Jira;
 `--skip-existing` skips those instead. `--rank` additionally ranks the new
 issues to match your file's order (see [chapter 4](04_ordering.md)). The
-added items (with their new Jira keys) and the pre-existing items are printed
-as two lists, unless `-q`; `--added-file` / `--existing-file` also save them.
+result listing (see [Reading the result of a Jira
+operation](#reading-the-result-of-a-jira-operation)) ends with the added
+items (with their new Jira keys) and the pre-existing items, and is printed
+unless `-q`; `--added-file` / `--existing-file` also save those two lists.
 
 **GUI** — *Jira → Add backlog to Jira…*
 
@@ -262,8 +265,10 @@ python3 -m backlogops_cli.update_backlog_in_jira -c my.cfg -p scrum \
 ```
 
 The equivalent in the GUI is: *Read backlog from Jira → Backlog → Order by
-dependencies… → Jira → Rank items in Jira…* — all on the one window, no
-files. The next chapters describe those middle steps.
+dependencies… → Jira → Update backlog in Jira…*, ticking only the
+`parent_key` column and *Also set the Jira rank order to match this backlog*
+with *Top of the backlog* — all on the one window, no files. The next
+chapters describe those middle steps.
 
 ---
 

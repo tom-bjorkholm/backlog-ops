@@ -3,9 +3,10 @@
 
 The writer offers a handler for adding the shown backlog and a handler for
 adding the shown releases, each available only when a configuration with
-Jira presets is loaded. A handler asks for a write preset and whether to
-skip items whose key already exists (releases are skipped by name), then
-adds on a worker thread and hands the result back to the GUI thread.
+Jira presets is loaded. A handler asks for a Jira preset, whether to
+skip items whose key already exists (releases are skipped by name) and,
+for the backlog, an optional rank anchor, then adds on a worker thread
+and hands the result back to the GUI thread.
 """
 
 # Copyright (c) 2026, Tom Björkholm
@@ -35,11 +36,11 @@ class JiraWriter(JiraAction):
         return self._add_releases if self._available() else None
 
     def _ask_backlog(self) -> Optional[JiraWriteOptions]:
-        """Ask for the backlog write preset and skip-existing choice."""
+        """Ask for the preset, skip-existing choice and rank anchor."""
         return ask_jira_write_options(self._app.root, self._presets())
 
     def _ask_releases(self) -> Optional[JiraReleaseWriteOptions]:
-        """Ask for the release write preset and skip-existing choice."""
+        """Ask for the release preset and skip-existing choice."""
         return ask_release_write(self._app.root, self._presets())
 
     def _add_backlog(self, data: BacklogReleases,

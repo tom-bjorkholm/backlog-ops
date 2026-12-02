@@ -410,8 +410,8 @@ def order_by_dependencies(backlog: Backlog, *, later: bool = False,
             sequence of strings.
         KeyError: If a space_around key is not the key of a backlog item.
         RuntimeError: If space_around names more keys than allowed: more
-            than five, or more than ten percent of a backlog of fewer
-            than fifty items.
+            than five, or, for a backlog of fewer than fifty items, more
+            than ten percent of it (but at least one key is allowed).
     """
     space_keys = _normalize_space_around(space_around, stderr_file)
     _check_space_around(space_keys, backlog, stderr_file)

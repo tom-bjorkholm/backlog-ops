@@ -92,7 +92,7 @@ def test_date_order_planned(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ask_date_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test the wrapper returns the confirmed planned-date choice."""
+    """Test the wrapper returns the default planned-date choice."""
     monkeypatch.setattr(ModalDialog, '_show', no_wait)
     with gui_root() as root:
         assert ask_date_order(root) is False
@@ -151,7 +151,7 @@ def test_ask_release_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ask_wrappers_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test each ask wrapper returns the dialog result when confirmed."""
+    """Test each ask wrapper returns no result when nothing is confirmed."""
     monkeypatch.setattr(ModalDialog, '_show', no_wait)
     with gui_root() as root:
         assert ask_buffer_days(root) is None

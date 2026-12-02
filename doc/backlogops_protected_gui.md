@@ -1579,22 +1579,24 @@ Ask how to write a file, or None when the dialog is cancelled.
 Modal dialogs collecting the options for the Jira operations.
 
 Reading from Jira picks a Jira preset and an editable issue filter. Adding
-to Jira picks a write preset, whether to skip items whose key already
-exists, and optionally a rank anchor. Adding releases picks a write preset
-and whether to skip releases whose name already exists. Updating releases
+to Jira picks a preset, whether to skip items whose key already exists,
+and optionally a rank anchor. Adding releases picks a preset and whether
+to skip releases whose name already exists. Updating releases
 picks a preset, what to do with a missing release name, and which releases
 to update.
 Updating the backlog picks a preset, what to do with a missing item key,
 which columns to update, how parent and dependency links are reconciled,
 and optionally a rank anchor. Ranking items picks a preset, filter, keys,
-an anchor and whether to honour relations. A separate dialog collects the
-masked pass phrase for an encrypted Jira API token.
+an anchor and whether to honour relations. Renaming releases picks a
+preset and a new name per release. Ordering releases picks a preset and
+an order source: release date, window order or typed names. A separate
+dialog collects the masked pass phrase for an encrypted Jira API token.
 
 <a id="backlogops_gui.jira_dialogs.MISSING_MODE_TEXT"></a>
 
 #### MISSING\_MODE\_TEXT
 
-Label shown for each missing-name mode in the release-update dialog.
+Label for each missing-name or missing-key mode of the update dialogs.
 
 <a id="backlogops_gui.jira_dialogs.LINK_MODE_TEXT"></a>
 
@@ -1658,7 +1660,7 @@ The Jira preset and issue filter selected for reading from Jira.
 class JiraWriteOptions(JiraPresetOptions)
 ```
 
-The Jira write preset, existing-key choice and rank anchor to add.
+The Jira preset, existing-key choice and rank anchor to add.
 
 <a id="backlogops_gui.jira_dialogs.JiraReleaseWriteOptions"></a>
 
@@ -1669,7 +1671,7 @@ The Jira write preset, existing-key choice and rank anchor to add.
 class JiraReleaseWriteOptions(JiraPresetOptions)
 ```
 
-The Jira write preset and existing-name choice for adding releases.
+The Jira preset and existing-name choice for adding releases.
 
 <a id="backlogops_gui.jira_dialogs.JiraReleaseUpdateOptions"></a>
 
@@ -1799,7 +1801,7 @@ Ask which Jira preset and filter to read, or None when cancelled.
 class JiraWriteDialog(ModalDialog)
 ```
 
-Modal dialog collecting the Jira write preset and skip choice.
+Modal dialog for the Jira preset, skip choice and rank anchor.
 
 <a id="backlogops_gui.jira_dialogs.JiraWriteDialog.__init__"></a>
 
@@ -1840,7 +1842,7 @@ def ask_jira_write_options(
         parent: tk.Misc, presets: Sequence[str]) -> Optional[JiraWriteOptions]
 ```
 
-Ask which write preset and skip choice, or None when cancelled.
+Ask the preset, skip choice and rank anchor; None if cancelled.
 
 <a id="backlogops_gui.jira_dialogs.JiraReleaseWriteDialog"></a>
 
@@ -1850,7 +1852,7 @@ Ask which write preset and skip choice, or None when cancelled.
 class JiraReleaseWriteDialog(ModalDialog)
 ```
 
-Modal dialog for the release write preset and skip choice.
+Modal dialog for the release preset and skip choice.
 
 <a id="backlogops_gui.jira_dialogs.JiraReleaseWriteDialog.__init__"></a>
 
@@ -1870,7 +1872,7 @@ Build, show and wait for the add-releases dialog.
 def _build(names: Sequence[str]) -> None
 ```
 
-Add the write preset chooser and the skip-existing checkbox.
+Add the preset chooser and the skip-existing checkbox.
 
 <a id="backlogops_gui.jira_dialogs.JiraReleaseWriteDialog._confirm"></a>
 
@@ -1892,7 +1894,7 @@ def ask_release_write(
         presets: Sequence[str]) -> Optional[JiraReleaseWriteOptions]
 ```
 
-Ask which release write preset and skip choice, None if cancelled.
+Ask which release preset and skip choice, None if cancelled.
 
 <a id="backlogops_gui.jira_dialogs.JiraReleaseUpdateDialog"></a>
 
@@ -2092,7 +2094,7 @@ def ask_backlog_update(
 ) -> Optional[JiraBacklogUpdateOptions]
 ```
 
-Ask the preset, mode, fields and link policy, None when cancelled.
+Ask preset, mode, fields, links and rank; None when cancelled.
 
 <a id="backlogops_gui.jira_dialogs.JiraRankDialog"></a>
 
@@ -3980,11 +3982,11 @@ def apply_add_result(data: BacklogReleases, result: AddedToJira,
                      show_report: Callable[[str], None]) -> None
 ```
 
-Rekey the shown backlog, refresh the view and show the two lists.
+Rekey the shown backlog, refresh the view and show the add outcome.
 
 The added items take their new Jira keys (order preserved), the view
-is rebuilt, and the added and already-present lists are shown to the
-user through ``show_report``.
+is rebuilt, and the listing of what was added, already present or
+refused by Jira is shown to the user through ``show_report``.
 
 <a id="backlogops_gui.backlog_actions.apply_update_result"></a>
 
@@ -4551,7 +4553,7 @@ Add the shown backlog to Jira, adjusting the view on success.
 def _on_jira_added(result: AddedToJira) -> None
 ```
 
-Rekey the shown backlog and show the two result lists.
+Rekey the shown backlog and show the add outcome listing.
 
 <a id="backlogops_gui.backlog_window.BacklogWindow._show_add_report"></a>
 
@@ -5002,9 +5004,10 @@ Add a shown backlog and its releases to Jira.
 
 The writer offers a handler for adding the shown backlog and a handler for
 adding the shown releases, each available only when a configuration with
-Jira presets is loaded. A handler asks for a write preset and whether to
-skip items whose key already exists (releases are skipped by name), then
-adds on a worker thread and hands the result back to the GUI thread.
+Jira presets is loaded. A handler asks for a Jira preset, whether to
+skip items whose key already exists (releases are skipped by name) and,
+for the backlog, an optional rank anchor, then adds on a worker thread
+and hands the result back to the GUI thread.
 
 <a id="backlogops_gui.jira_write.JiraWriter"></a>
 
@@ -5046,7 +5049,7 @@ Return the add-releases handler, or None when unavailable.
 def _ask_backlog() -> Optional[JiraWriteOptions]
 ```
 
-Ask for the backlog write preset and skip-existing choice.
+Ask for the preset, skip-existing choice and rank anchor.
 
 <a id="backlogops_gui.jira_write.JiraWriter._ask_releases"></a>
 
@@ -5056,7 +5059,7 @@ Ask for the backlog write preset and skip-existing choice.
 def _ask_releases() -> Optional[JiraReleaseWriteOptions]
 ```
 
-Ask for the release write preset and skip-existing choice.
+Ask for the release preset and skip-existing choice.
 
 <a id="backlogops_gui.jira_write.JiraWriter._add_backlog"></a>
 

@@ -65,7 +65,7 @@ def _fake_date(captured: dict[str, object]
 
 
 def _patch(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
-    """Replace the dialog stand-in threads and both order operations."""
+    """Replace the worker thread and both order operations by stand-ins."""
     captured: dict[str, object] = {}
     monkeypatch.setattr(BY_NAMES, _fake_names(captured))
     monkeypatch.setattr(BY_DATE, _fake_date(captured))

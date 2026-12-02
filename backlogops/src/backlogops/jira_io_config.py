@@ -603,8 +603,9 @@ class JiraPreset(Config):
 
     One preset drives both directions, so a command that reads and later
     writes uses a single preset name. It names the connection to use, the
-    backlog and release column maps used for reading, the default project,
-    and the default issue filter (Jira Query Language) used for reading.
+    backlog column map used for reading, the release column map used for
+    reading and writing releases, the default project, and the default
+    issue filter (Jira Query Language) used for reading.
     It also names an optional backlog column map used for writing; when
     that is empty the reading backlog map is used for writing too. It may
     name an optional level-to-issue-type map used for writing; when that

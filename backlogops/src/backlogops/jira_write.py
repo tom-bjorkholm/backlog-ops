@@ -12,13 +12,15 @@ which Jira requires at create time; the parent key is the one Jira
 assigned to a parent created in this run, or the item's parent key when
 the parent already exists in Jira. An item whose creation Jira still
 refuses is collected in the result's ``failed`` list with a concise
-reason, and the remaining items are still added. The payload for each new
-issue is built by inverting the preset's write backlog column map: a plain
-field such as the summary is set directly, a nested field such as the issue
-type is wrapped by its path steps, a list field such as the fix versions is
-wrapped as named objects, and a custom field is set by its resolved field
-id. A field the item has no value for is not written at all, so an item
-nobody has estimated yet is created with its story points left unset. A
+reason, and the remaining items are still added. A sub-task whose parent
+was refused is collected there too, as its parent does not exist. The
+payload for each new issue is built by inverting the preset's write backlog
+column map: a plain field such as the summary is set directly, a nested
+field such as the issue type is wrapped by its path steps, a list field
+such as the fix versions is wrapped as named objects, and a custom field is
+set by its resolved field id. A field the item has no value for is not
+written at all, so an item nobody has estimated yet is created with its
+story points left unset. A
 mapped remaining time is written only while remaining time estimates are
 used, as Jira's time tracking remaining estimate in whole minutes (see
 :mod:`backlogops.jira_write_time`), and read back to confirm Jira stored
@@ -169,8 +171,9 @@ class AddedToJira(NamedTuple):
             keys remapped to the assigned Jira keys.
         already_present: Copies of the items whose key already existed in
             Jira and were therefore not added, with their original key.
-        failed: Items whose creation Jira refused, each with a concise
-            reason; the argument backlog is not changed by a failure.
+        failed: Items Jira refused to create, and sub-tasks of such
+            items, each with a concise reason; the argument backlog is
+            not changed by a failure.
         key_map: For each stored item, its original key mapped to the key
             Jira assigned.
         status_mismatch: The stored items whose created issue could not be

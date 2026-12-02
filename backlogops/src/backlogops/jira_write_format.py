@@ -115,8 +115,8 @@ def _result_section(heading: str, backlog: Backlog) -> _ReportSection:
 def _key_section(heading: str, names: list[str]) -> _ReportSection:
     """Return a heading with its count and one indented line per name.
 
-    This is shared by the backlog-update and release-update listings for
-    their key-only or name-only sections.
+    This is shared by the Jira result listings for their key-only or
+    name-only sections.
     """
     return _ReportSection(heading, [f'  {n}' for n in names])
 

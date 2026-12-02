@@ -211,10 +211,10 @@ def test_unique_name_field(name: Optional[str], taken: set[str],
     (0, 2, 5, 2), (0, 2, 1, 1), (3, 9, 1, 3), (3, 9, 5, 5)])
 def test_int_seed_clamped(minimum: int, maximum: int, seed: int,
                           expected: int) -> None:
-    """Test a seeded integer default is clamped into the field's bounds.
+    """Test a seeded integer start value is clamped into the bounds.
 
-    A blank answer keeps the seeded default, so the kept value shows the
-    clamped default even when the seed is out of range.
+    A blank answer keeps the seeded start value, so the kept value shows
+    the clamped seed even when the seed is out of range.
     """
     field = wf.int_field('i', 'Count', default=minimum, minimum=minimum,
                          maximum=maximum)

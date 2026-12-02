@@ -71,7 +71,8 @@ opens a **backlog window** with a `Backlog` menu and a `Jira` menu.
 
 Almost every task can use a **backlog-ops configuration file** that holds the
 workforce, named file presets, the levels, the guess for unestimated items,
-the status mapping and the Jira connections. When you do not pass one
+the remaining time settings, the status mapping, the GUI display settings and
+the Jira connections. When you do not pass one
 explicitly, both the CLI (`-c`) and the GUI look for it in the same order:
 
 1. the file named by the `$BACKLOGOPS_CFG` environment variable;

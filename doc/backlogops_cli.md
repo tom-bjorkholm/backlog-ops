@@ -1040,7 +1040,7 @@ Reorder the backlog from the key list and write the output file.
 Read a backlog and its releases from Jira and store them to a file.
 
 The command reads the backlog items and the releases from Jira using a
-named from-Jira preset of the backlog-ops configuration, then writes them
+named Jira preset of the backlog-ops configuration, then writes them
 to an output file like the other commands (the output format is inferred
 from the file name or taken from an output preset or config file).
 

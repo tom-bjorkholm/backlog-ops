@@ -90,7 +90,9 @@ class BacklogItem:  # pylint: disable=too-many-instance-attributes
                  whitespace, and must not contain tabs, newlines or
                  control characters.
         team: The team responsible for the backlog item. Optional.
-              Must not be empty string. Must be a valid team name.
+              Must not be empty string. Should be the name or an alias
+              of a team (matched case-insensitively); an unknown team
+              leaves the item without an estimated ready date.
               If None the item can be done by any team. If not None,
               the item can only be done by the specified team.
         remaining_time: The remaining time to complete the backlog item,

@@ -130,7 +130,9 @@ If you did not pass `--set-plan` while estimating, you can copy the estimated
 in the CLI it is the `--set-plan` flag of the estimate command shown above.
 
 To set the planned **release** dates, use the release planner, which sets
-each planned release date to the estimated release date plus a slack buffer:
+each planned release date to the estimated release date plus a slack buffer.
+A release without an estimated date gets no planned date, so a release with
+no open items loses its planned date:
 
 **CLI**
 
@@ -155,7 +157,10 @@ estimate. The list of planned-date changes is printed, and saved when
 The opposite direction: rather than moving the dates to fit the content, move
 the **content** to fit the dates. Each item is moved to the earliest release
 whose planned date is on or after the item's estimated ready date plus the
-buffer. Use this when the customer-facing release dates are fixed and you
+buffer. An item that no planned release is late enough for is taken out of
+every release, an item without an estimated ready date keeps its release,
+and an item without a release is placed in the release it is ready in time
+for. Use this when the customer-facing release dates are fixed and you
 need to see what can realistically ship in each.
 
 **CLI**

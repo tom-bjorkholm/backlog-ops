@@ -16,14 +16,14 @@ customer-friendly.
 
 ## Prepare a customer output preset
 
-The `customer-report` output preset from [chapter 1](01_configuration.md)
+The `customerReport` output preset from [chapter 1](01_configuration.md)
 does the presentation work. It renames internal fields to words a customer
 understands and drops the columns they should not see. Here is a variant of
 it, which shows level names only, drops the story points and also names the
 estimated release date:
 
 ```json
-"customer-report": {
+"customerReport": {
     "tableio": {"format_name": "Excel"},
     "level_display": "NAME",
     "backlog_to_external": {"key": "Issue key", "title": "Summary",
@@ -56,7 +56,7 @@ python3 -m backlogops_cli.estimate_ready_date -c my.cfg \
 
 # 4. Write the customer forecast through the output preset.
 python3 -m backlogops_cli.convert -c my.cfg \
-    -i snapshot.xlsx -o forecast_for_customer.xlsx -O customer-report
+    -i snapshot.xlsx -o forecast_for_customer.xlsx -O customerReport
 ```
 
 Steps 2–4 read and write the same working file; step 4 re-formats it for the
@@ -80,7 +80,7 @@ estimate from remaining time instead, the same goes for the levels of the
 2. *Backlog → Order by dependencies…* (optional).
 3. *Backlog → Estimate ready date…* — the estimated dates now appear in the
    window.
-4. *Backlog → Save to file…* — choose the `customer-report` output preset (or
+4. *Backlog → Save to file…* — choose the `customerReport` output preset (or
    a stand-alone preset file) and save as `.xlsx` or `.ods`.
 
 Everything happens in the one window; no intermediate files.

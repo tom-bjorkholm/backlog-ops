@@ -42,7 +42,7 @@ class FakeConfig:
         return {}
 
     def write(self, to_json_filename: str, stderr_file: object) -> None:
-        """Record the destination the configuration was written to."""
+        """Record the file name the configuration was asked to write to."""
         assert stderr_file is not None
         self.written = to_json_filename
 

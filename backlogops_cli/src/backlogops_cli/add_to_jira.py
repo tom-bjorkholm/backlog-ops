@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _add(parsed: argparse.Namespace, config: BacklogOpsConfig,
          data: BacklogReleases) -> AddedToJira:
-    """Add the input backlog to Jira using the named write preset."""
+    """Add the input backlog to Jira using the named preset."""
     print(f"Adding backlog to Jira using preset '{parsed.preset}'...",
           file=sys.stderr)
     connections = JiraConnections(config.get_jira_config(), jira_passphrase)

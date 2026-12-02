@@ -31,9 +31,9 @@ _JIRA_LIST_FIELDS = frozenset({'fixVersions', 'versions', 'components'})
 
 
 class FailedField(NamedTuple):
-    """A field of a created issue that Jira refused to set.
+    """A field of an issue in Jira that Jira refused to set.
 
-    The issue itself exists in Jira and keeps the key it was assigned;
+    The issue itself exists in Jira and keeps its key;
     only this field's value was not stored, typically because Jira does
     not accept the value, such as a fix version the project does not have.
 

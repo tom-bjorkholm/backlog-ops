@@ -484,8 +484,8 @@ def make_output_config(tableio: TioJsonConfig,
                        omit_none_column: bool = False) -> OutputFormatConfig:
     """Return an output config from a TableIO config, maps and display.
 
-    ``omit_none_column`` says whether a column that is None on every row
-    is left out of the written file.
+    ``omit_none_column`` says whether a column that is empty (None or an
+    empty string) on every row is left out of the written file.
     """
     config = OutputFormatConfig(stderr_file=stderr_file)
     config.tableio = tableio

@@ -664,7 +664,7 @@ def test_build_menu_and_body(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_menu_has_preset_item(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test the Configuration menu offers the IO preset file actions."""
+    """Test the Configuration menu offers the preset, edit and token items."""
     monkeypatch.setattr(application, 'check_tcltk_version', lambda root: None)
     monkeypatch.setattr(application, 'check_python_version', lambda: None)
     with gui_root() as root:
@@ -691,6 +691,9 @@ def test_body_config_warn(monkeypatch: pytest.MonkeyPatch) -> None:
         app.build_body()
         # pylint: disable-next=protected-access
         assert app._status_text() == 'Configuration loaded from a file.'
+        texts = [w.cget('text') for w in app.root.winfo_children()
+                 if isinstance(w, tk.Label)]
+        assert 'old Tk warning' in texts
 
 
 def test_refresh_no_view() -> None:

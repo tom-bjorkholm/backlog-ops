@@ -55,7 +55,7 @@ def _fake_write(result: AddedToJira) -> Callable[..., AddedToJira]:
 
 
 def test_write_action_absent() -> None:
-    """Test the add-to-Jira action is absent without write presets."""
+    """Test the add-to-Jira action is absent without Jira presets."""
     assert make_app(BacklogOpsConfig()).jira.writer.backlog_action() is None
     assert make_app(config()).jira.writer.backlog_action() is not None
 
@@ -155,7 +155,7 @@ def _fake_releases(result: AddedReleasesToJira
 
 
 def test_rel_action_absent() -> None:
-    """Test the add-releases action is absent without write presets."""
+    """Test the add-releases action is absent without Jira presets."""
     assert make_app(BacklogOpsConfig()).jira.writer.releases_action() is None
     assert make_app(config()).jira.writer.releases_action() is not None
 

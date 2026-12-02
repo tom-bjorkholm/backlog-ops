@@ -46,8 +46,9 @@ The CLI reader calls the consistency check as part of loading the input, so:
 
 There is therefore no separate "check" command to run in the normal case —
 loading the file *is* the check. In the GUI the same validation runs when you
-read a backlog from a file or create the demo; a problem is shown in an error
-dialog and the backlog window is not opened with bad data.
+read a backlog from a file (the demo is consistent by construction); a
+problem is shown in an error dialog and the backlog window is not opened with
+bad data.
 
 ### Reading from Jira is the exception
 

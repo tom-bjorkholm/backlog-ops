@@ -33,8 +33,8 @@ untouched):
 | Field | Required | Notes |
 | --- | --- | --- |
 | `key` | yes | Unique. No whitespace and none of `, . ; : ( ) [ ] { }`. |
-| `level` | yes | Integer. Higher = broader (task → story → epic). |
-| `title` | yes | Free text. |
+| `level` | yes | Integer, or in a file a level name or alias. Higher = broader (sub-task → story → epic). |
+| `title` | yes | Free text. Must not be empty. |
 | `story_points` | no | The size estimate. May be a fraction such as `0.5`. Leave it empty for an item nobody has estimated yet; what such an item costs when dates are estimated is configured ([chapter 1](01_configuration.md#default-story-points)). |
 | `status` | yes | One of `TODO`, `IN_PROGRESS`, `DONE`, `REJECTED`. |
 | `parent_key` | no | Key of a higher-level parent. Implies dependencies (below). |
@@ -51,7 +51,8 @@ untouched):
 
 Levels are integers; you give them names and aliases in the configuration
 (chapter 1). A **parent must sit at a higher level than its child**. In the
-default naming, level 0 is a sub-task, 1 a story, 2 an epic.
+default naming, level 0 is a sub-task, 1 a story, 2 an epic, 3 an
+initiative.
 
 ### Dependencies
 
@@ -106,11 +107,11 @@ consistency check.
 ```sh
 python3 -m backlogops_cli.demo_backlog -o demo.xlsx
 python3 -m backlogops_cli.demo_backlog -o demo.csv          # CSV instead
-python3 -m backlogops_cli.demo_backlog -o demo.ods -O customer-report
+python3 -m backlogops_cli.demo_backlog -o demo.ods -O customerReport
 ```
 
-`-O` (or `-O <preset>`) is optional; without it the format comes from the
-extension.
+`-O <preset or preset file>` is optional; without it the format comes from
+the extension.
 
 **GUI** — *File → New demo backlog*. A backlog window opens on the demo data,
 ready for the `Backlog` and `Jira` menus. Its information region marks it as a

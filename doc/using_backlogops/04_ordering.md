@@ -15,7 +15,9 @@ are:
 - **File → file:** run the command on your file.
 - **Jira → Jira:** *(CLI)* read Jira to a file, order the file, then update
   Jira or set the Jira rank from the file; *(GUI)* read Jira into a window,
-  order, then *Jira → Rank items in Jira…*
+  order, then *Jira → Update backlog in Jira…* with *Also set the Jira rank
+  order to match this backlog* ticked (untick the columns you do not want
+  written).
 
 ## Order by dependencies
 
@@ -137,7 +139,8 @@ python3 -m backlogops_cli.rank_in_jira -c my.cfg -p scrum -k hot.txt \
 | `--honor-relations` | Also move descendants and dependencies, parents before children, prerequisites before dependents. |
 | `--filter` | Override the preset filter for this run (must order by rank only). |
 
-**GUI** — *Jira → Rank items in Jira…*
+**GUI** — *Jira → Rank items in Jira…* The dialog takes the keys typed in
+or loaded from a key-list file; it does not use the window's order.
 
 **Library** —
 [`jira_rank_move_keys`](../backlogops_api.md#backlogops.jira_rank_move_keys.jira_rank_move_keys).
@@ -153,7 +156,10 @@ python3 -m backlogops_cli.rank_in_jira -c my.cfg -p scrum -k keys.txt \
 ```
 
 In the GUI the same is: *Read backlog from Jira → Backlog → Order by
-dependencies… → Jira → Rank items in Jira…*
+dependencies… → Backlog → Extract keys…* (levels Epic and Story, saved to a
+key-list file) *→ Jira → Rank items in Jira…*, loading that key list,
+choosing *Top of the backlog* and ticking *Honour dependencies and
+parent/child relations*.
 
 ---
 

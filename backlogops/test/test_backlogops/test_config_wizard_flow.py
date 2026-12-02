@@ -303,8 +303,9 @@ def test_stage_heads_order() -> None:
     """Test a default config run shows each stage heading once, in order.
 
     A fully default run announces the remaining time, the workforce, the
-    input and output presets, the levels, the status map and the GUI
-    display, each exactly once and in the order the stages are collected.
+    input and output presets, the levels, the default story points, the
+    status map, the GUI display and the Jira integration, each exactly
+    once and in the order the stages are collected.
     """
     answers = (REMAINING_OFF + COMPANY + NO_PERSONS + NO_TEAMS
                + ['0', '0'] + LEVELS_KEEP + POINTS_SKIP

@@ -98,7 +98,7 @@ def encrypt_token_to_file(token: str, *, passphrase: str, filename: Path,
         filename: The name of the file to write the encrypted blob to.
         ok_to_overwrite: A callback that is called with the filename if it
             already exists. If it returns True, the file will be overwritten;
-            if it returns False, a FileAlreadyExistsError will be raised.
+            if it returns False, a FileExistsError is raised.
 
     Raises:
         ValueError: If the pass phrase is empty.
@@ -152,7 +152,7 @@ def encrypt_token_file(*, clear_file: Path, encrypted_file: Path,
         passphrase: The pass phrase to derive the encryption key from.
         ok_to_overwrite: A callback that is called with the filename if it
             already exists. If it returns True, the file will be overwritten;
-            if it returns False, a FileAlreadyExistsError will be raised.
+            if it returns False, a FileExistsError is raised.
 
     Raises:
         FileNotFoundError: If the clear text token file does not exist.

@@ -5,8 +5,9 @@ The public :func:`preset_wizard` asks whether to build an input or an
 output preset and then the same questions the full configuration wizard
 asks for one preset of that direction: the TableIO endpoint format and
 options, how the backlog and releases file columns relate to the internal
-fields, and, for an output preset, how levels are written and whether a
-column that is empty on every row is left out. A stand-alone
+fields, for an input preset its extra status-name map, and, for an output
+preset, how levels are written and whether a column that is empty on
+every row is left out. A stand-alone
 preset has no name of its own; the file it is written to is the preset.
 
 The ``_build_input_presets`` and ``_build_output_presets`` collectors ask a
@@ -49,9 +50,11 @@ def preset_wizard(ui_bridge: WizardUiBridge, *,
     then asks exactly the questions the full configuration wizard asks for
     one preset of that direction: the TableIO endpoint format and options,
     how the backlog and releases file columns relate to the internal
-    fields, and, for an output preset, how levels are written. A
-    stand-alone preset has no name of its own; the file it is written to is
-    the preset, referred to by its file name where an input or output
+    fields, for an input preset its extra status-name map, and, for an
+    output preset, how levels are written and whether a column that is
+    empty on every row is left out. A stand-alone preset has no name of
+    its own; the file it is written to is the preset, referred to by its
+    file name where an input or output
     configuration is taken.
 
     Args:
@@ -176,7 +179,7 @@ def _ask_output_config(nav: _Navigator,
 def _ask_input_preset(nav: _Navigator, used: set[str],
                       seed: tuple[Optional[str], Optional[InputFormatConfig]]
                       = (None, None)) -> tuple[str, InputFormatConfig]:
-    """Ask one named input preset: name, format and both rename maps."""
+    """Ask one named input preset: name, format, maps and status map."""
     name = nav.ask_preset_name('Preset name (letters and digits)', used,
                                seed=seed[0])
     return name, _ask_input_config(nav, seed[1])

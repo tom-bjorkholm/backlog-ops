@@ -120,7 +120,7 @@ The following functionality is available in all 3 packages:
 
 - Show the custom fields of Jira, the fields an issue's edit screen accepts, and
   the raw JSON Jira holds for a field of an issue, to find the correct Jira
-  field mapping.
+  field mapping (library and CLI only).
 
 ## The operating model
 
@@ -142,9 +142,10 @@ the library:
   empty, must not contain whitespace and must not contain any of the characters
   , . ; : ( ) \[ \] \{ \}.
 
-- `level` The level of the backlog item. Required. Must be an integer.
+- `level` The level of the backlog item. Required. Must be an integer. In an
+  input file it may also be given as a level name.
 
-- `title` The title of the backlog item. Required.
+- `title` The title of the backlog item. Required. Must not be empty.
 
 - `story_points` The story points of the backlog item. Optional. An item with no
   story points is one that nobody has estimated yet, and what such an item is
@@ -262,7 +263,7 @@ backlogops_cli serves 2 purposes:
      Write a demonstration backlog and releases to a file
 
   python3 -m backlogops_cli.encrypt_token_file
-     Encrypt a Jira API token file with a pass phrase.
+     Encrypt a Jira API token file with a pass phrase
 
   python3 -m backlogops_cli.estimate_ready_date
      Estimate ready dates for the backlog items
@@ -322,7 +323,7 @@ backlogops_cli serves 2 purposes:
 
 ## Test summary
 
-- Test result: 3194 passed, 1 deselected in 74s (0:01:14)
+- Test result: 3194 passed, 1 deselected in 75s (0:01:15)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

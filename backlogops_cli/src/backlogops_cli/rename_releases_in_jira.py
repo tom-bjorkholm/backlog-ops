@@ -48,8 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
                         'name NEW (each name may contain spaces).')
     source.add_argument('--rename-file', dest='rename_file', metavar='FILE',
                         help='Two column file of old and new names for a '
-                        'batch of renames, with columns separated by tab. '
-                        '(Spaces are allowed in a release name.)')
+                        'batch of renames: a .txt or .dat file with the two '
+                        'names separated by a tab, or a two column table '
+                        'file. (Spaces are allowed in a release name.)')
     add_quiet_arg(parser)
     return parser
 

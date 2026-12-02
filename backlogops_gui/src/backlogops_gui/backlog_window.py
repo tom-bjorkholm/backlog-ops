@@ -530,7 +530,7 @@ class BacklogWindow:
             self._jira.add_backlog(self._data, self._on_jira_added)
 
     def _on_jira_added(self, result: AddedToJira) -> None:
-        """Rekey the shown backlog and show the two result lists."""
+        """Rekey the shown backlog and show the add outcome listing."""
         apply_add_result(self._data, result, self._changed_refresh,
                          self._show_add_report)
 

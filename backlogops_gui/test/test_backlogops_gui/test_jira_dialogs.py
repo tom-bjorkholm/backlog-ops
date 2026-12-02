@@ -236,7 +236,7 @@ def test_relw_needs_p(monkeypatch: pytest.MonkeyPatch) -> None:
         dialog._confirm()
         assert dialog.options is None
         assert rec.calls == [('No Jira preset',
-                              'Select a Jira write preset.')]
+                              'Select a Jira preset.')]
 
 
 def test_relw_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -500,7 +500,7 @@ def test_write_needs_p(monkeypatch: pytest.MonkeyPatch) -> None:
         dialog._confirm()
         assert dialog.options is None
         assert rec.calls == [('No Jira preset',
-                              'Select a Jira write preset.')]
+                              'Select a Jira preset.')]
 
 
 def test_relw_wrapper_ok(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -363,7 +363,7 @@ def read_backlog_from_jira(
     Args:
         connections: The pool of live Jira clients and the configuration
             holding the preset, connection and column maps.
-        preset_name: The name of the from-Jira preset to use.
+        preset_name: The name of the Jira preset to use.
         filter_override: A Jira filter to use instead of the preset's.
         levels: The levels used to resolve a string level, or None for the
             default levels.
@@ -421,7 +421,7 @@ def read_jira_from_config(config: BacklogOpsConfig, preset_name: str, *,
     Args:
         config: The backlog-ops configuration to take the Jira settings,
             levels and status map from.
-        preset_name: The name of the from-Jira preset to use.
+        preset_name: The name of the Jira preset to use.
         filter_override: A Jira filter to use instead of the preset's.
         passphrase: Called to obtain the pass phrase for an encrypted
             token; not called for a clear token.

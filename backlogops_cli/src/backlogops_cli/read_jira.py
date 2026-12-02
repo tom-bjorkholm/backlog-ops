@@ -2,7 +2,7 @@
 """Read a backlog and its releases from Jira and store them to a file.
 
 The command reads the backlog items and the releases from Jira using a
-named from-Jira preset of the backlog-ops configuration, then writes them
+named Jira preset of the backlog-ops configuration, then writes them
 to an output file like the other commands (the output format is inferred
 from the file name or taken from an output preset or config file).
 
@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the command line parser for the read-from-Jira command."""
     parser = build_io_parser(DESCRIPTION, with_input=False)
     parser.add_argument('-p', '--preset', dest='preset', required=True,
-                        help='Name of the from-Jira preset in the '
+                        help='Name of the Jira preset in the '
                         'configuration.')
     parser.add_argument('--filter', dest='filter', metavar='JQL',
                         help='Jira filter to use instead of the preset '
