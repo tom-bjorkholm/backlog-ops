@@ -5,7 +5,7 @@ from setuptools import setup
 
 setup(
   name='backlogops-cli',
-  version='1.7.1',
+  version='1.8',
   description='Command line interface for backlog operations.',
   author='Tom Björkholm',
   author_email='klausuler_linnet0q@icloud.com',
@@ -15,7 +15,7 @@ setup(
   package_data={'backlogops_cli': ['src/py.typed']},
   install_requires=[
     'argcomplete >= 3.8.0',
-    'backlogops >= 1.7.1',
+    'backlogops >= 1.8',
     'wizard-ui-bridge[textual] >= 1.7',
     'edit-cfg-json-textual >= 1.2.0',
     'versionreporter >= 0.5'

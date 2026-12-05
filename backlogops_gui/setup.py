@@ -5,7 +5,7 @@ from setuptools import setup
 
 setup(
   name='backlogops-gui',
-  version='1.7.1',
+  version='1.8',
   description='Graphical user interface for backlog operations.',
   author='Tom Björkholm',
   author_email='klausuler_linnet0q@icloud.com',
@@ -19,7 +19,7 @@ setup(
     ]
   },
   install_requires=[
-    'backlogops >= 1.7.1',
+    'backlogops >= 1.8',
     'argcomplete >= 3.8.0',
     'wizard-ui-bridge >= 1.7',
     'wizard-tk-bridge >= 1.7',
