@@ -20,10 +20,10 @@ setup(
   },
   install_requires=[
     'backlogops >= 1.7.1',
-    'argcomplete >= 3.7.2',
-    'wizard-ui-bridge >= 1.6',
-    'wizard-tk-bridge >= 1.6',
-    'edit-cfg-json-tk >= 1.1.0',
+    'argcomplete >= 3.8.0',
+    'wizard-ui-bridge >= 1.7',
+    'wizard-tk-bridge >= 1.7',
+    'edit-cfg-json-tk >= 1.2.0',
     'versionreporter >= 0.5'
   ]
 )

@@ -9,6 +9,7 @@ import gc
 from typing import Iterator
 import pytest
 from wizard_tk_bridge.old_tk_pytest import register_old_tk, skip_on_old_tk
+from edit_cfg_json_tk import old_tk_pytest as editor_old_tk
 
 
 def tk_description() -> str:
@@ -53,10 +54,13 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     """Skip a hangs_on_old_tk test when Tk is too old for the system.
 
     The first call also warns about a too old Tk on stderr only, so that
-    no wizard bridge or application built by a test blocks the run with
-    the warning pop-up.
+    no wizard bridge, configuration editor or application built by a test
+    blocks the run with the warning pop-up. wizard-tk-bridge and
+    edit-cfg-json-tk each warn once per process on a flag of their own,
+    so the warning of each is given here.
     """
     skip_on_old_tk(item)
+    editor_old_tk.skip_on_old_tk(item)
 
 
 @pytest.fixture(autouse=True, scope='module')

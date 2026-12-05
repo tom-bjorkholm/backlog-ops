@@ -15,12 +15,12 @@ setup(
   package_data={'backlogops': ['src/py.typed']},
   install_requires=[
     'config-as-json >= 1.9',
-    'cryptography >= 50.0.2',
+    'cryptography >= 51.0.1',
     'jira >= 3.10.5',
     'tableio >= 1.3',
     'tableio-cfg-json >= 2.2',
-    'wizard-ui-bridge >= 1.6',
+    'wizard-ui-bridge >= 1.7',
     'versionreporter >= 0.5',
-    'edit-cfg-json >= 1.1.0',
+    'edit-cfg-json >= 1.2.0',
   ]
 )

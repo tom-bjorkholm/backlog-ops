@@ -14,10 +14,10 @@ setup(
   package_dir={'backlogops_cli': 'src/backlogops_cli'},
   package_data={'backlogops_cli': ['src/py.typed']},
   install_requires=[
-    'argcomplete >= 3.7.2',
+    'argcomplete >= 3.8.0',
     'backlogops >= 1.7.1',
-    'wizard-ui-bridge[textual] >= 1.6',
-    'edit-cfg-json-textual >= 1.1.0',
+    'wizard-ui-bridge[textual] >= 1.7',
+    'edit-cfg-json-textual >= 1.2.0',
     'versionreporter >= 0.5'
   ]
 )
