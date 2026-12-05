@@ -440,6 +440,7 @@
     * [number](#backlogops.wizard_forms.FormResult.number)
     * [day](#backlogops.wizard_forms.FormResult.day)
     * [opt\_day](#backlogops.wizard_forms.FormResult.opt_day)
+    * [duration](#backlogops.wizard_forms.FormResult.duration)
     * [path](#backlogops.wizard_forms.FormResult.path)
     * [raw](#backlogops.wizard_forms.FormResult.raw)
   * [run\_form](#backlogops.wizard_forms.run_form)
@@ -454,7 +455,7 @@
   * [yes\_no\_field](#backlogops.wizard_forms.yes_no_field)
   * [int\_field](#backlogops.wizard_forms.int_field)
   * [number\_field](#backlogops.wizard_forms.number_field)
-  * [checked\_text\_field](#backlogops.wizard_forms.checked_text_field)
+  * [duration\_field](#backlogops.wizard_forms.duration_field)
   * [opt\_choice\_field](#backlogops.wizard_forms.opt_choice_field)
   * [date\_field](#backlogops.wizard_forms.date_field)
   * [opt\_date\_field](#backlogops.wizard_forms.opt_date_field)
@@ -9510,9 +9511,10 @@ default, exactly as if the user had typed it. This lets one field be derived
 from others, such as a Jira filter derived from the project key, while the
 user stays free to override the offered value.
 
-Dates use :class:`AskDateField` (a calendar picker in a graphical bridge) and
-decimals use :class:`AskFloatField`, so both come back as typed answers, with
-their format and range checked by the field rather than by validated text.
+Dates use :class:`AskDateField` (a calendar picker in a graphical bridge),
+decimals use :class:`AskFloatField` and durations use
+:class:`AskDurationField`, so all come back as typed answers, with their
+format and range checked by the field rather than by validated text.
 
 <a id="backlogops.wizard_forms.FormField"></a>
 
@@ -9640,6 +9642,16 @@ def opt_day(key: str) -> Optional[date]
 ```
 
 Return an optional date answer, or None when left blank.
+
+<a id="backlogops.wizard_forms.FormResult.duration"></a>
+
+#### duration
+
+```python
+def duration(key: str) -> timedelta
+```
+
+Return a required duration answer.
 
 <a id="backlogops.wizard_forms.FormResult.path"></a>
 
@@ -9858,24 +9870,23 @@ The field itself checks that the answer is a number within the
 inclusive bounds and returns the default for a blank answer. A field
 with no default must be filled in.
 
-<a id="backlogops.wizard_forms.checked_text_field"></a>
+<a id="backlogops.wizard_forms.duration_field"></a>
 
-#### checked\_text\_field
+#### duration\_field
 
 ```python
-def checked_text_field(key: str,
-                       question: str,
-                       valid: Callable[[str], bool],
-                       error: str,
-                       *,
-                       help_text: Optional[str] = None) -> FormField
+def duration_field(key: str,
+                   question: str,
+                   style: DurationStyle,
+                   *,
+                   help_text: Optional[str] = None) -> FormField
 ```
 
-Return a required text field whose text must pass a check.
+Return a required duration field written in the given style.
 
-The answer is the text itself, so it can be offered again as the
-start value of the field; the caller converts it once it is valid,
-such as a remaining time written as hours, minutes and seconds.
+The field itself reads the text under the style, refuses a negative
+duration and shows a value in the style's preferred way, so only an
+empty answer needs a check of its own.
 
 <a id="backlogops.wizard_forms.opt_choice_field"></a>
 

@@ -713,7 +713,9 @@
   * [\_points\_guess](#backlogops.estimate_wizard._points_guess)
   * [\_POINTS\_KIND](#backlogops.estimate_wizard._POINTS_KIND)
   * [\_read\_def\_points](#backlogops.estimate_wizard._read_def_points)
-  * [\_is\_duration](#backlogops.estimate_wizard._is_duration)
+  * [\_WORK\_FORMATS](#backlogops.estimate_wizard._WORK_FORMATS)
+  * [\_TIME\_STYLE](#backlogops.estimate_wizard._TIME_STYLE)
+  * [\_TIME\_HELP](#backlogops.estimate_wizard._TIME_HELP)
   * [\_time\_value](#backlogops.estimate_wizard._time_value)
   * [\_time\_rows](#backlogops.estimate_wizard._time_rows)
   * [\_time\_level](#backlogops.estimate_wizard._time_level)
@@ -1057,6 +1059,7 @@
     * [number](#backlogops.wizard_forms.FormResult.number)
     * [day](#backlogops.wizard_forms.FormResult.day)
     * [opt\_day](#backlogops.wizard_forms.FormResult.opt_day)
+    * [duration](#backlogops.wizard_forms.FormResult.duration)
     * [path](#backlogops.wizard_forms.FormResult.path)
     * [raw](#backlogops.wizard_forms.FormResult.raw)
   * [\_no\_rule](#backlogops.wizard_forms._no_rule)
@@ -1087,7 +1090,7 @@
   * [number\_field](#backlogops.wizard_forms.number_field)
   * [\_required\_error](#backlogops.wizard_forms._required_error)
   * [\_empty\_error](#backlogops.wizard_forms._empty_error)
-  * [checked\_text\_field](#backlogops.wizard_forms.checked_text_field)
+  * [duration\_field](#backlogops.wizard_forms.duration_field)
   * [opt\_choice\_field](#backlogops.wizard_forms.opt_choice_field)
   * [date\_field](#backlogops.wizard_forms.date_field)
   * [opt\_date\_field](#backlogops.wizard_forms.opt_date_field)
@@ -1095,6 +1098,7 @@
   * [\_flag\_value](#backlogops.wizard_forms._flag_value)
   * [\_int\_value](#backlogops.wizard_forms._int_value)
   * [\_float\_value](#backlogops.wizard_forms._float_value)
+  * [\_duration\_value](#backlogops.wizard_forms._duration_value)
   * [\_answer\_date](#backlogops.wizard_forms._answer_date)
 * [backlogops.backlog\_ops\_wizard](#backlogops.backlog_ops_wizard)
   * [\_GUI\_COLUMN\_HEADER](#backlogops.backlog_ops_wizard._GUI_COLUMN_HEADER)
@@ -12714,15 +12718,29 @@ def _read_def_points(
 
 Ask the default story points as one list matrix, a level per row.
 
-<a id="backlogops.estimate_wizard._is_duration"></a>
+<a id="backlogops.estimate_wizard._WORK_FORMATS"></a>
 
-#### \_is\_duration
+#### \_WORK\_FORMATS
 
-```python
-def _is_duration(text: str) -> bool
-```
+Hours:minutes:seconds and hours with 'h', which no one reads as days.
 
-Return whether ``text`` is a remaining time.
+<a id="backlogops.estimate_wizard._TIME_STYLE"></a>
+
+#### \_TIME\_STYLE
+
+How a remaining time is typed and shown in the wizard.
+
+A remaining time is focused work time, so days and weeks, which are
+easily read as calendar time, are refused, and so is a bare number, which
+does not say its unit. A value is shown as hours:minutes:seconds, as it
+is written in a configuration file, and a graphical or textual bridge
+rewrites what the user typed into that form when the cell is left.
+
+<a id="backlogops.estimate_wizard._TIME_HELP"></a>
+
+#### \_TIME\_HELP
+
+Help text of a remaining time cell.
 
 <a id="backlogops.estimate_wizard._time_value"></a>
 
@@ -12732,7 +12750,7 @@ Return whether ``text`` is a remaining time.
 def _time_value(row: FormResult) -> timedelta
 ```
 
-Return the remaining time of a matrix row, whose text is valid.
+Return the remaining time of a matrix row.
 
 <a id="backlogops.estimate_wizard._time_rows"></a>
 
@@ -12742,7 +12760,7 @@ Return the remaining time of a matrix row, whose text is valid.
 def _time_rows(config: RemainingTimeConfig) -> list[tuple[int, object]]
 ```
 
-Return the level and remaining time text of each given level.
+Return the level and remaining time of each given level.
 
 <a id="backlogops.estimate_wizard._time_level"></a>
 
@@ -12775,9 +12793,8 @@ def _time_kind(focus: float) -> _GuessKind[timedelta, RemainingTimeConfig]
 
 Return how the default remaining time matrix is asked.
 
-The remaining time is a text cell read as hours, minutes and seconds
-(see :mod:`backlogops.duration_text`), the way a remaining time is
-written everywhere else, rather than a duration cell of the bridge.
+The remaining time is a duration cell of the bridge in the style
+:data:`_TIME_STYLE`, which reads, checks and shows the value itself.
 
 <a id="backlogops.estimate_wizard._guess_fields"></a>
 
@@ -17677,9 +17694,10 @@ default, exactly as if the user had typed it. This lets one field be derived
 from others, such as a Jira filter derived from the project key, while the
 user stays free to override the offered value.
 
-Dates use :class:`AskDateField` (a calendar picker in a graphical bridge) and
-decimals use :class:`AskFloatField`, so both come back as typed answers, with
-their format and range checked by the field rather than by validated text.
+Dates use :class:`AskDateField` (a calendar picker in a graphical bridge),
+decimals use :class:`AskFloatField` and durations use
+:class:`AskDurationField`, so all come back as typed answers, with their
+format and range checked by the field rather than by validated text.
 
 <a id="backlogops.wizard_forms.FormField"></a>
 
@@ -17807,6 +17825,16 @@ def opt_day(key: str) -> Optional[date]
 ```
 
 Return an optional date answer, or None when left blank.
+
+<a id="backlogops.wizard_forms.FormResult.duration"></a>
+
+#### duration
+
+```python
+def duration(key: str) -> timedelta
+```
+
+Return a required duration answer.
 
 <a id="backlogops.wizard_forms.FormResult.path"></a>
 
@@ -18223,24 +18251,23 @@ def _empty_error(answer: AnswerCell) -> Optional[str]
 
 Reject an empty answer.
 
-<a id="backlogops.wizard_forms.checked_text_field"></a>
+<a id="backlogops.wizard_forms.duration_field"></a>
 
-#### checked\_text\_field
+#### duration\_field
 
 ```python
-def checked_text_field(key: str,
-                       question: str,
-                       valid: Callable[[str], bool],
-                       error: str,
-                       *,
-                       help_text: Optional[str] = None) -> FormField
+def duration_field(key: str,
+                   question: str,
+                   style: DurationStyle,
+                   *,
+                   help_text: Optional[str] = None) -> FormField
 ```
 
-Return a required text field whose text must pass a check.
+Return a required duration field written in the given style.
 
-The answer is the text itself, so it can be offered again as the
-start value of the field; the caller converts it once it is valid,
-such as a remaining time written as hours, minutes and seconds.
+The field itself reads the text under the style, refuses a negative
+duration and shows a value in the style's preferred way, so only an
+empty answer needs a check of its own.
 
 <a id="backlogops.wizard_forms.opt_choice_field"></a>
 
@@ -18325,6 +18352,16 @@ def _float_value(answer: AnswerCell) -> object
 ```
 
 Return the decimal an answer holds, or None when not yet valid.
+
+<a id="backlogops.wizard_forms._duration_value"></a>
+
+#### \_duration\_value
+
+```python
+def _duration_value(answer: AnswerCell) -> object
+```
+
+Return the duration an answer holds, or None when not yet valid.
 
 <a id="backlogops.wizard_forms._answer_date"></a>
 

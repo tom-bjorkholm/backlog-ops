@@ -22,22 +22,24 @@ default, exactly as if the user had typed it. This lets one field be derived
 from others, such as a Jira filter derived from the project key, while the
 user stays free to override the offered value.
 
-Dates use :class:`AskDateField` (a calendar picker in a graphical bridge) and
-decimals use :class:`AskFloatField`, so both come back as typed answers, with
-their format and range checked by the field rather than by validated text.
+Dates use :class:`AskDateField` (a calendar picker in a graphical bridge),
+decimals use :class:`AskFloatField` and durations use
+:class:`AskDurationField`, so all come back as typed answers, with their
+format and range checked by the field rather than by validated text.
 """
 
 # Copyright (c) 2026, Tom Björkholm
 # MIT License
 
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 from wizard_ui_bridge import AnswerCell, AnswerField, AskChoiceField, \
-    AskDateField, AskField, AskFloatField, AskIntField, AskPathField, \
-    AskTextField, AskYesNoField, PartFormValidationResult, PathAskOptions, \
-    PrefillValues, PrefillValueType, WizardPathKind, WizardUiBridge
+    AskDateField, AskDurationField, AskField, AskFloatField, AskIntField, \
+    AskPathField, AskTextField, AskYesNoField, DurationStyle, \
+    PartFormValidationResult, PathAskOptions, PrefillValues, \
+    PrefillValueType, WizardPathKind, WizardUiBridge
 from backlogops.io_config import PRESET_NAME_RE
 
 _REQUIRED = 'Please enter a value.'
@@ -134,6 +136,12 @@ class FormResult:
         assert value is None or isinstance(value, date)
         return value
 
+    def duration(self, key: str) -> timedelta:
+        """Return a required duration answer."""
+        value = self._values[key]
+        assert isinstance(value, timedelta)
+        return value
+
     def path(self, key: str) -> Path:
         """Return a required path answer."""
         value = self._values[key]
@@ -198,6 +206,8 @@ def _reseed_typed(ask: AskField, value: object) -> AskField:
             and not isinstance(value, bool):
         return replace(ask, start_value=float(value))
     if isinstance(ask, AskDateField) and isinstance(value, date):
+        return replace(ask, start_value=value)
+    if isinstance(ask, AskDurationField) and isinstance(value, timedelta):
         return replace(ask, start_value=value)
     if isinstance(ask, AskChoiceField) and isinstance(value, str) \
             and value in ask.choices:
@@ -501,22 +511,17 @@ def _empty_error(answer: AnswerCell) -> Optional[str]:
     return _REQUIRED if answer.value is None else None
 
 
-def checked_text_field(key: str, question: str, valid: Callable[[str], bool],
-                       error: str, *,
-                       help_text: Optional[str] = None) -> FormField:
-    """Return a required text field whose text must pass a check.
+def duration_field(key: str, question: str, style: DurationStyle, *,
+                   help_text: Optional[str] = None) -> FormField:
+    """Return a required duration field written in the given style.
 
-    The answer is the text itself, so it can be offered again as the
-    start value of the field; the caller converts it once it is valid,
-    such as a remaining time written as hours, minutes and seconds.
+    The field itself reads the text under the style, refuses a negative
+    duration and shows a value in the style's preferred way, so only an
+    empty answer needs a check of its own.
     """
-    ask = AskTextField(question, help_text, nullable=True)
-
-    def check(answer: AnswerCell) -> Optional[str]:
-        """Reject an empty text or one that fails the check."""
-        text = _answer_text(answer)
-        return None if text and valid(text) else error
-    return FormField(key, ask, check, _answer_text)
+    ask = AskDurationField(question, help_text, nullable=True,
+                           duration_style=style)
+    return FormField(key, ask, _empty_error, _duration_value)
 
 
 def opt_choice_field(key: str, question: str, choices: Sequence[str], *,
@@ -573,6 +578,13 @@ def _float_value(answer: AnswerCell) -> object:
     """Return the decimal an answer holds, or None when not yet valid."""
     value = answer.value
     assert value is None or isinstance(value, float)
+    return value
+
+
+def _duration_value(answer: AnswerCell) -> object:
+    """Return the duration an answer holds, or None when not yet valid."""
+    value = answer.value
+    assert value is None or isinstance(value, timedelta)
     return value
 
 

@@ -323,7 +323,7 @@ backlogops_cli serves 2 purposes:
 
 ## Test summary
 
-- Test result: 3212 passed, 1 deselected in 76s (0:01:16)
+- Test result: 3220 passed, 1 deselected in 73s (0:01:13)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

@@ -14,14 +14,15 @@ import io
 from datetime import timedelta
 from typing import Optional
 import pytest
-from wizard_ui_bridge import MatrixDimension, WizardUiBridgeConsole
+from wizard_ui_bridge import AskDurationField, MatrixDimension, \
+    WizardUiBridgeConsole
+from wizard_ui_bridge.duration_style import format_duration, parse_duration
 from wizard_ui_bridge.form_helpers import answer_of
 from backlogops import BacklogOpsConfig, DefaultStoryPoints, LevelDisplay, \
     RemainingTimeConfig
 from backlogops.backlog_ops_wizard import backlog_ops_wizard
-from backlogops.estimate_wizard import _POINTS_KIND, _is_duration, \
-    _read_def_points, _read_guess, _remaining_rule, _team_focus_off, \
-    _time_kind
+from backlogops.estimate_wizard import _POINTS_KIND, _read_def_points, \
+    _read_guess, _remaining_rule, _team_focus_off, _time_kind
 from backlogops.no_text_io import NoTextIO
 from backlogops.wizard_forms import FormResult
 from .shared_test_data import def_times
@@ -71,25 +72,57 @@ def kept_team(team_row: list[str]) -> list[str]:
             + keep_matrix(1, 4) + TEAM_END + AFTER_TEAMS)
 
 
-@pytest.mark.parametrize('text, expected', [
-    ('1:30:00', True),
-    (' 1d 00:00:00 ', True),
-    ('1d', False),
-    ('90', False),
-    ('1:30', False)])
-def test_is_duration(text: str, expected: bool) -> None:
-    """Test a remaining time is read as hours:minutes:seconds."""
-    assert _is_duration(text) is expected
+def _time_ask() -> AskDurationField:
+    """Return the duration cell asking a remaining time."""
+    ask = _time_kind(0.3).column.ask
+    assert isinstance(ask, AskDurationField)
+    return ask
 
 
-@pytest.mark.parametrize('text, ok', [
-    ('1d 2:00:00', True),
-    ('2h', False),
-    (None, False)])
-def test_time_check(text: Optional[str], ok: bool) -> None:
-    """Test a remaining time cell is checked as it is entered."""
+@pytest.mark.parametrize('text, hours', [
+    ('1:30:00', 1.5),
+    (' 26:30:00 ', 26.5),
+    ('2.5 h', 2.5),
+    ('24H', 24.0)])
+def test_time_style_accepts(text: str, hours: float) -> None:
+    """Test a remaining time is typed as a clock or as hours."""
+    time, _ = parse_duration(text, _time_ask().duration_style)
+    assert time == timedelta(hours=hours)
+
+
+@pytest.mark.parametrize('text', ['1 d', '1 d 2:00:00', '1 w', '90',
+                                  '1:30', '-1:00:00'])
+def test_time_style_refuses(text: str) -> None:
+    """Test days, weeks, bare numbers and broken clocks are refused.
+
+    Days and weeks are easily read as calendar time, and a bare number
+    does not say its unit.
+    """
+    with pytest.raises(ValueError):
+        parse_duration(text, _time_ask().duration_style)
+
+
+@pytest.mark.parametrize('time, text', [
+    (timedelta(hours=26.5), '26:30:00'),
+    (timedelta(hours=2), '02:00:00'),
+    (timedelta(seconds=1.5), '00:00:01.5')])
+def test_time_style_shows(time: timedelta, text: str) -> None:
+    """Test a remaining time is shown as hours:minutes:seconds."""
+    assert format_duration(time, _time_ask().duration_style) == text
+
+
+def test_time_style_rewrites() -> None:
+    """Test both accepted ways are rewritten into hours:minutes:seconds."""
+    style = _time_ask().duration_style
+    assert style.rewritten == style.accepted
+
+
+@pytest.mark.parametrize('time, ok', [(timedelta(hours=2), True),
+                                      (None, False)])
+def test_time_check(time: Optional[timedelta], ok: bool) -> None:
+    """Test a remaining time cell must be filled in."""
     column = _time_kind(0.3).column
-    assert (column.error(answer_of(column.ask, text)) is None) is ok
+    assert (column.error(answer_of(column.ask, time)) is None) is ok
 
 
 @pytest.mark.parametrize('points, ok', [(2.0, True), (None, False)])
@@ -134,14 +167,15 @@ def test_def_points_no_seed() -> None:
 
 
 def test_time_matrix_reask() -> None:
-    """Test an unreadable or refused time matrix is asked again.
+    """Test an incomplete or refused time matrix is asked again.
 
-    The first matrix has a time that cannot be read, and the second gives
-    one level twice, which validating the configuration refuses.
+    The first matrix has an empty time, and the second gives one level
+    twice, which validating the configuration refuses.
     """
-    scripted = MatrixScript([[[1, '1:30']],
-                             [[1, '1:00:00'], [1, '2:00:00']],
-                             [[1, '1:30:00']]])
+    scripted = MatrixScript([[[1, None]],
+                             [[1, timedelta(hours=1)],
+                              [1, timedelta(hours=2)]],
+                             [[1, timedelta(hours=1.5)]]])
     config = _read_guess(scripted, _time_kind(0.4), False, False)
     assert config.enable_remaining_time is True
     assert config.default_focus_factor == 0.4
@@ -152,12 +186,12 @@ def test_time_matrix_reask() -> None:
     assert reasons[2] is not None and 'twice' in reasons[2]
 
 
-def test_time_seeded_as_hours() -> None:
-    """Test a stored time pre-fills its row as hours:minutes:seconds."""
-    scripted = MatrixScript([[[1, '1:00:00']]])
+def test_time_seeded() -> None:
+    """Test a stored time pre-fills its row with the duration itself."""
+    scripted = MatrixScript([[[1, timedelta(hours=1)]]])
     seed = def_times({1: 25.5})
     _read_guess(scripted, _time_kind(0.3), False, False, seed)
-    assert cell_start(scripted.requests[0], 1, 1) == '25:30:00'
+    assert cell_start(scripted.requests[0], 1, 1) == timedelta(hours=25.5)
 
 
 @pytest.mark.parametrize('values, disabled', [
@@ -202,10 +236,11 @@ def test_remaining_table() -> None:
     """Test the time matrix stores two levels and fills in between them.
 
     The two empty rows are filled with level 1 at two hours and level 3
-    at one day, which is written back as hours, and both filling-in
-    questions are left at yes, so level 2 is guessed at between.
+    at 24 hours, typed in hours after a time in days is refused, and both
+    filling-in questions are left at yes, so level 2 is guessed at
+    between.
     """
-    fill = ['y', '', 'y', '', '', '1', '2:00:00', '3', '1d 0:00:00', '']
+    fill = ['y', '', 'y', '', '', '1', '2:00:00', '3', '1 d', '24 h', '']
     remaining = backlog_ops_wizard(bridge(fill + NO_WORKFORCE)).remaining_time
     assert remaining.enable_remaining_time is True
     assert remaining.default_focus_factor == 0.3

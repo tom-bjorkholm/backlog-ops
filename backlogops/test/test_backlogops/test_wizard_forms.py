@@ -11,15 +11,15 @@ builders, the strict :class:`FormResult` getters and the name validator.
 # MIT License
 
 import io
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
 import pytest
 from wizard_ui_bridge import AnswerDateField, AnswerField, \
     AnswerFloatField, AnswerIntField, AnswerPathField, AnswerTextField, \
-    AskChoiceField, AskDateField, AskFloatField, AskIntField, AskPathField, \
-    AskTextField, AskYesNoField, PrefillValueType, WizardPathKind, \
-    WizardUiBridgeConsole
+    AskChoiceField, AskDateField, AskDurationField, AskFloatField, \
+    AskIntField, AskPathField, AskTextField, AskYesNoField, DurationFormat, \
+    DurationStyle, PrefillValueType, WizardPathKind, WizardUiBridgeConsole
 from wizard_ui_bridge.form_helpers import answer_of
 import backlogops.wizard_forms as wf
 from backlogops.wizard_forms import FormField, FormResult, _no_rule, \
@@ -156,12 +156,14 @@ def test_field_error_labelled() -> None:
 def test_form_result_getters() -> None:
     """Test every strict getter returns its stored typed value."""
     result = FormResult({'t': 'hi', 'n': 2.5, 'i': 3, 'b': True,
-                         'd': date(2026, 1, 2), 'o': None})
+                         'd': date(2026, 1, 2), 'o': None,
+                         'dt': timedelta(hours=2)})
     assert result.text('t') == 'hi'
     assert result.number('n') == 2.5
     assert result.whole('i') == 3
     assert result.flag('b') is True
     assert result.day('d') == date(2026, 1, 2)
+    assert result.duration('dt') == timedelta(hours=2)
     assert result.opt_text('o') is None
     assert result.opt_day('o') is None
 
@@ -366,13 +368,15 @@ def test_seed_none_keeps() -> None:
     (wf.int_field('i', 'Count', default=1, maximum=9), 5),
     (wf.number_field('n', 'Rate', default=1.0), 2.5),
     (wf.date_field('d', 'Day'), date(2026, 7, 24)),
+    (wf.duration_field('t', 'Time', DurationStyle()), timedelta(hours=3)),
     (wf.choice_field('c', 'Pick', ['a', 'b'], default='a'), 'b'),
     (wf.opt_text_field('t', 'Text'), 'seed')])
 def test_seed_start_value(field: FormField, value: object) -> None:
     """Test a seed becomes the start value and keeps the field default."""
     ask = _seed_field(field, value).ask
     assert isinstance(ask, (AskYesNoField, AskIntField, AskFloatField,
-                            AskDateField, AskChoiceField, AskTextField))
+                            AskDateField, AskDurationField, AskChoiceField,
+                            AskTextField))
     assert isinstance(field.ask, type(ask))
     assert (ask.start_value, ask.default) == (value, field.ask.default)
 
@@ -442,17 +446,25 @@ def test_default_not_nullable() -> None:
     assert ask.nullable is False
 
 
-@pytest.mark.parametrize('value, ok', [('12', True), ('x', False),
-                                       ('', False), (None, False)])
-def test_checked_text_field(value: Optional[str], ok: bool) -> None:
-    """Test a checked text field needs a text that passes its check.
+def test_duration_field_built() -> None:
+    """Test a duration field is a nullable duration cell in its style."""
+    style = DurationStyle(accepted=frozenset({DurationFormat.CLOCK}),
+                          preferred=DurationFormat.CLOCK)
+    ask = wf.duration_field('t', 'Time', style, help_text='Help').ask
+    assert isinstance(ask, AskDurationField)
+    assert (ask.short_question, ask.help_text) == ('Time', 'Help')
+    assert (ask.nullable, ask.default) == (True, None)
+    assert ask.duration_style is style
 
-    The answer is the text itself, so it can start the field again.
-    """
-    field = wf.checked_text_field('t', 'Digits', str.isdigit, 'Use digits.')
-    error = field.error(answer_of(field.ask, value))
-    assert error == (None if ok else 'Use digits.')
-    assert field.value(answer_of(field.ask, value)) == value
+
+@pytest.mark.parametrize('value, ok', [(timedelta(hours=2), True),
+                                       (None, False)])
+def test_duration_field_value(value: Optional[timedelta], ok: bool) -> None:
+    """Test a duration field must be filled and returns its duration."""
+    field = wf.duration_field('t', 'Time', DurationStyle())
+    answer = answer_of(field.ask, value)
+    assert (field.error(answer) is None) is ok
+    assert field.value(answer) == value
 
 
 @pytest.mark.parametrize('value', ['a', None])

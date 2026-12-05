@@ -210,15 +210,23 @@ points.
   read).
 * A remaining time is **ideal focused work time of one person**: `0:30:00`
   means one person working focused on only that item for 30 minutes. It is
-  written as hours, minutes and seconds, such as `02:30:00`. When you type
-  or read one, whole weeks and days may come first, such as
-  `1w 1d 2:30:00`, where `1d` is 24 hours and `1w` is 7 days, but the hours,
-  minutes and seconds are always given (`1d` alone is refused, `1d 0:00:00`
-  is fine). It is always written back as hours, so that becomes
-  `194:30:00`. Showing only hours keeps a remaining time from being
-  mistaken for calendar time. A bare number such as `90` is refused, as it
-  does not say whether it means seconds, hours or days, and so is a
-  negative time.
+  always written as hours, minutes and seconds, such as `02:30:00` or
+  `194:30:00`, as showing only hours keeps a remaining time from being
+  mistaken for calendar time. What is accepted when it is read depends on
+  where it comes from:
+  * **In the configuration file**, whole weeks and days may come before
+    the hours, minutes and seconds, such as `1w 1d 2:30:00`, where `1d` is
+    24 hours and `1w` is 7 days. The hours, minutes and seconds are always
+    given (`1d` alone is refused, `1d 0:00:00` is fine).
+  * **In the configuration wizard**, a remaining time is typed either as
+    hours, minutes and seconds, such as `26:30:00`, or as hours with `h`,
+    such as `2.5 h`. Days and weeks are refused, as they are easily
+    mistaken for calendar time. In the GUI and the full-screen Textual
+    interface, what you typed is rewritten as hours, minutes and seconds
+    when you leave the cell, so `2.5 h` becomes `02:30:00`.
+
+  In both places a bare number such as `90` is refused, as it does not say
+  whether it means seconds, hours or days, and so is a negative time.
 * `levels`, `interpolate` and `extrapolate` are the guess for an item nobody
   has estimated, and work just as for the [default story
   points](#default-story-points). A level given less than 10 minutes (about

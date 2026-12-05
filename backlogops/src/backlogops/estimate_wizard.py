@@ -22,16 +22,15 @@ from datetime import timedelta
 from functools import partial
 from typing import Callable, Optional, TextIO
 from config_as_json import Config
-from wizard_ui_bridge import WizardUiBridge
+from wizard_ui_bridge import DurationFormat, DurationStyle, WizardUiBridge
 from backlogops.default_story_points import DefaultStoryPointLevel, \
     DefaultStoryPoints
-from backlogops.duration_text import format_duration, parse_duration
 from backlogops.remaining_time_config import DefaultRemainingTimeLevel, \
     RemainingTimeConfig
 from backlogops.team import FOCUS_FACTOR_RANGE
 from backlogops.no_text_io import NoTextIO
 from backlogops.wizard_forms import FormField, FormResult, \
-    checked_text_field, int_field, number_field, yes_no_field
+    duration_field, int_field, number_field, yes_no_field
 from backlogops.wizard_helpers import _MAX_LEVELS
 from backlogops.wizard_matrix import ListMatrix, run_matrix
 from backlogops.wizard_navigator import _Navigator
@@ -160,22 +159,36 @@ def _read_def_points(ui: WizardUiBridge, interpolate: bool, extrapolate: bool,
     return _read_guess(ui, _POINTS_KIND, interpolate, extrapolate, seed)
 
 
-def _is_duration(text: str) -> bool:
-    """Return whether ``text`` is a remaining time."""
-    return parse_duration(text) is not None
+_WORK_FORMATS = frozenset({DurationFormat.CLOCK, DurationFormat.HOURS})
+"""Hours:minutes:seconds and hours with 'h', which no one reads as days."""
+
+_TIME_STYLE = DurationStyle(accepted=_WORK_FORMATS,
+                            preferred=DurationFormat.CLOCK,
+                            rewritten=_WORK_FORMATS)
+"""How a remaining time is typed and shown in the wizard.
+
+A remaining time is focused work time, so days and weeks, which are
+easily read as calendar time, are refused, and so is a bare number, which
+does not say its unit. A value is shown as hours:minutes:seconds, as it
+is written in a configuration file, and a graphical or textual bridge
+rewrites what the user typed into that form when the cell is left.
+"""
+
+_TIME_HELP = (
+    'Focused work time of one person, as hours:minutes:seconds, such as '
+    '26:30:00, or as hours, such as 2.5 h. Days and weeks are not '
+    'accepted, so that the time is not mistaken for calendar time.')
+"""Help text of a remaining time cell."""
 
 
 def _time_value(row: FormResult) -> timedelta:
-    """Return the remaining time of a matrix row, whose text is valid."""
-    time = parse_duration(row.text('value'))
-    assert time is not None
-    return time
+    """Return the remaining time of a matrix row."""
+    return row.duration('value')
 
 
 def _time_rows(config: RemainingTimeConfig) -> list[tuple[int, object]]:
-    """Return the level and remaining time text of each given level."""
-    return [(level.level, format_duration(level.remaining_time))
-            for level in config.levels]
+    """Return the level and remaining time of each given level."""
+    return [(level.level, level.remaining_time) for level in config.levels]
 
 
 def _time_level(number: int, time: timedelta) -> DefaultRemainingTimeLevel:
@@ -201,21 +214,18 @@ def _time_guess(focus: float, pairs: list[tuple[int, timedelta]],
 def _time_kind(focus: float) -> _GuessKind[timedelta, RemainingTimeConfig]:
     """Return how the default remaining time matrix is asked.
 
-    The remaining time is a text cell read as hours, minutes and seconds
-    (see :mod:`backlogops.duration_text`), the way a remaining time is
-    written everywhere else, rather than a duration cell of the bridge.
+    The remaining time is a duration cell of the bridge in the style
+    :data:`_TIME_STYLE`, which reads, checks and shows the value itself.
     """
-    column = checked_text_field(
-        'value', 'Remaining time', _is_duration,
-        'Enter the remaining time as hours:minutes:seconds.')
+    column = duration_field('value', 'Remaining time', _TIME_STYLE,
+                            help_text=_TIME_HELP)
     return _GuessKind(
-        instruction='Remaining time (hours:minutes:seconds of focused work '
-                    'of one person, optionally after whole weeks and days '
-                    'of 24 hours, such as 1d 2:30:00) to work a backlog '
-                    'item of each level with, while the item has no '
-                    'remaining time of its own and has no children (a '
-                    'level you leave out is guessed from these when you '
-                    'asked for that):',
+        instruction='Remaining time (focused work of one person, as '
+                    'hours:minutes:seconds such as 26:30:00 or as hours '
+                    'such as 2.5 h) to work a backlog item of each level '
+                    'with, while the item has no remaining time of its own '
+                    'and has no children (a level you leave out is guessed '
+                    'from these when you asked for that):',
         column=column, rows=_time_rows, value=_time_value,
         build=partial(_time_guess, focus))
 
