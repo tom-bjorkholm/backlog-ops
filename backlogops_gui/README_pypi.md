@@ -386,10 +386,10 @@ succeeded. When something was refused the pop-up title is marked
 
 ## Test summary
 
-- Test result: 3220 passed, 1 deselected in 76s (0:01:16)
+- Test result: 3220 passed, 1 deselected in 75s (0:01:15)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.
 - No python layout warnings.
 - Built version(s): 1.8
-- Build and test using Python 3.14.10
+- Build and test using Python 3.15.2
